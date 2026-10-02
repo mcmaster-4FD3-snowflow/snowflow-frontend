@@ -60,6 +60,7 @@ const styles = StyleSheet.create({
     ...typography.input,
     flex: 1,
     paddingVertical: spacing.md,
+    paddingHorizontal: spacing.md,
   },
   trailing: {
     justifyContent: 'center',
