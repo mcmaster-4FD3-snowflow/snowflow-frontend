@@ -1,0 +1,7 @@
+# Managed by pnpm, which rewrites it with its own formatting on every install.
+package.json
+pnpm-lock.yaml
+
+.expo
+dist
+node_modules
