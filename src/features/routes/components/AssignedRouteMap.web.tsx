@@ -1,0 +1,132 @@
+import { Asset } from 'expo-asset';
+import type * as Leaflet from 'leaflet';
+import { useEffect, useRef, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+
+import { colors, spacing } from '@/theme';
+
+import { getRouteLegs, type Coordinate } from '../routeMap';
+import { mapMarkerAnchor, mapMarkerVectorImages, mapMarkerSize } from '../mapMarkers';
+import { getJobMarker, getRouteWaypoints } from '../types';
+import type { AssignedRouteMapProps } from './AssignedRouteMap.types';
+
+import 'leaflet/dist/leaflet.css';
+
+const latLng = (point: Coordinate): Leaflet.LatLngTuple => [point.latitude, point.longitude];
+
+export default function AssignedRouteMap({ coordinates, depot, stops, currentStopId }: AssignedRouteMapProps) {
+  const container = useRef<HTMLDivElement>(null);
+  const [error, setError] = useState(false);
+
+  useEffect(() => {
+    let disposed = false;
+    let map: Leaflet.Map | undefined;
+    let resize: ResizeObserver | undefined;
+    // Leaflet requires a DOM, so it must not be imported during Expo's static rendering.
+    void import('leaflet')
+      .then((L) => {
+        if (disposed || !container.current) {
+          return;
+        }
+        setError(false);
+        map = L.map(container.current, { scrollWheelZoom: false });
+        const tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+          maxZoom: 19,
+        });
+        tiles.on('tileerror', () => {
+          if (!disposed) {
+            setError(true);
+          }
+        });
+        tiles.addTo(map);
+        for (const leg of getRouteLegs(coordinates, getRouteWaypoints(stops, currentStopId))) {
+          const label = document.createElement('span');
+          label.textContent = leg.label;
+          L.polyline(leg.coordinates.map(latLng), { color: leg.color, weight: 6 }).bindTooltip(label).addTo(map);
+        }
+        const depotLabel = document.createElement('span');
+        depotLabel.textContent = 'Route start / depot (not live GPS location)';
+        const markerIcon = (image: number) =>
+          L.icon({
+            iconUrl: Asset.fromModule(image).uri,
+            iconSize: [mapMarkerSize.width, mapMarkerSize.height],
+            iconAnchor: [mapMarkerSize.width * mapMarkerAnchor.x, mapMarkerSize.height * mapMarkerAnchor.y],
+            tooltipAnchor: [0, -mapMarkerSize.height + 8],
+          });
+        L.marker(latLng(depot), {
+          icon: markerIcon(mapMarkerVectorImages.depot),
+          title: 'Route start / depot (not live GPS location)',
+          alt: 'Green snowplow pin: route start / depot, not live GPS location',
+        })
+          .bindTooltip(depotLabel)
+          .addTo(map);
+        for (const stop of stops) {
+          const current = stop.stop_id === currentStopId;
+          const marker = getJobMarker(stop.status, current);
+          const label = document.createElement('span');
+          label.textContent = `${current ? 'Current job: ' : ''}#${stop.sequence_order} ${stop.address || stop.name}`;
+          L.marker(latLng(stop), {
+            icon: markerIcon(mapMarkerVectorImages[marker.kind]),
+            title: label.textContent,
+            alt: `${marker.label}, stop ${stop.sequence_order}`,
+            zIndexOffset: current ? 1000 : 0,
+          })
+            .bindTooltip(label)
+            .addTo(map);
+        }
+        const bounds = L.latLngBounds([depot, ...stops, ...coordinates].map(latLng));
+        const fit = () => {
+          map?.invalidateSize();
+          map?.fitBounds(bounds, { padding: [36, 48], maxZoom: 15, animate: false });
+        };
+        fit();
+        resize = new ResizeObserver(fit);
+        resize.observe(container.current);
+      })
+      .catch((cause: unknown) => {
+        console.warn('Assigned route map failed to load:', cause);
+        if (!disposed) {
+          setError(true);
+        }
+      });
+
+    return () => {
+      disposed = true;
+      resize?.disconnect();
+      map?.remove();
+    };
+  }, [coordinates, depot, stops, currentStopId]);
+
+  return (
+    <View style={StyleSheet.absoluteFill}>
+      <div
+        ref={container}
+        role="region"
+        aria-label="Assigned route map with depot and job locations"
+        style={{ width: '100%', height: '100%', zIndex: 0 }}
+      />
+      {error ? (
+        <View style={styles.error} accessibilityRole="alert">
+          <Text style={styles.errorText}>Map tiles could not load. Check your connection and refresh.</Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  error: {
+    position: 'absolute',
+    top: spacing.md,
+    left: 52,
+    right: spacing.md,
+    padding: spacing.md,
+    backgroundColor: colors.dangerSurface,
+    borderRadius: 8,
+  },
+  errorText: {
+    color: colors.danger,
+    fontSize: 13,
+  },
+});

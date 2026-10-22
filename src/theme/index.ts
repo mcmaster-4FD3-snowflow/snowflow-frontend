@@ -4,6 +4,7 @@ export const colors = {
   background: '#F7F8FA',
   surface: '#FFFFFF',
   surfaceMuted: '#F9FAFB',
+  surfaceSubtle: '#F3F4F6',
 
   primary: '#6246F5',
   primaryPressed: '#5134E8',
@@ -30,6 +31,7 @@ export const colors = {
   success: '#047857',
   successSurface: '#ECFDF5',
   successBorder: '#A7F3D0',
+  successDot: '#10B981',
 
   brandNavy: '#152B5E',
 } as const;
@@ -61,6 +63,7 @@ export const sizes = {
   logoMark: 112,
   /** Caps form width so the web build does not stretch edge to edge. */
   formMaxWidth: 420,
+  contentMaxWidth: 720,
 } as const;
 
 export const typography = {

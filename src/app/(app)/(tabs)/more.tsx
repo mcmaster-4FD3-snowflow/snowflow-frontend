@@ -7,15 +7,13 @@ import { useAuth } from '@/features/auth/AuthProvider';
 import { colors, radii, sizes, spacing, typography } from '@/theme';
 import { fullName } from '@/types/database';
 
-// Placeholder home screen for stage 1. Replaced by the manager and driver
-// dashboards in the next stage.
-export default function HomeScreen() {
+export default function MoreScreen() {
   const { session, profile, isProfileLoading, signOut } = useAuth();
 
   const displayName = (profile && fullName(profile)) ?? session?.user.email ?? 'there';
 
   return (
-    <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.root} edges={['top']}>
       <StatusBar style="dark" />
       <View style={styles.content}>
         <View style={styles.header}>

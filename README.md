@@ -25,6 +25,56 @@ In the output, you'll find options to open the app in a
 
 You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
 
+## Driver Overview
+
+The first tab is **Overview**, followed by **Jobs**, **History**, and **More**.
+Overview loads `GET /routes/active` with the signed-in driver's access token.
+The current job is the first `EN_ROUTE` stop in sequence order, matching the
+Jobs screen's "In Progress" status. Pending stops are never treated as current.
+When jobs remain but none is `EN_ROUTE`, Overview shows "No job in progress"
+and keeps the assigned route map visible.
+
+The map shows the assigned route's `overview_polyline`, depot, and job locations.
+Custom teardrop image pins mark jobs with a snowflake: red for active (`EN_ROUTE`),
+purple for other pending jobs, and gray for finished (`CLEARED`) or skipped jobs.
+The job displayed in the current-job card is red because its backend stop status
+is `EN_ROUTE`. Pending jobs and their incoming route legs remain purple.
+The green snowplow pin is the depot / route start, **not**
+the driver's live GPS position. Route duration is the planned total for the
+entire route, not an ETA to the current job. Missing geometry shows locations
+only, with an explicit notice; no alternative routes or fuel estimates are fabricated.
+Pull down to refresh. **Report An Issue** opens a placeholder and submits nothing
+until a reporting endpoint is available.
+
+### Maps
+
+Each route leg matches its destination job marker: red for the current / active
+job, purple for other pending jobs, and gray for finished or skipped jobs.
+The return leg to the depot is green, matching the snowplow marker.
+Matching stop-to-stop labels appear beneath the map.
+The backend returns a single overview polyline rather than per-leg geometry, so
+leg boundaries are approximated by projecting stops onto that path in sequence.
+The original road geometry is preserved, including the final return to the depot.
+
+Native marker PNGs include 1x through 4x densities (up to 160 x 208 pixels),
+rendered with supersampling and high-quality bicubic downsampling.
+Web markers use SVG images to stay sharp at every screen density and zoom level.
+To regenerate the original artwork on Windows, run
+`powershell -File scripts\generate-map-markers.ps1`.
+
+- iOS uses Apple Maps and Android uses Google Maps through `react-native-maps`.
+- Web uses Leaflet with attributed OpenStreetMap tiles and requires internet access.
+- The backend already computes route geometry using its server-side Google Routes
+  key. That key is never copied to or returned to the frontend.
+- Expo Go requires no additional map configuration. For a standalone Android build,
+  enable **Maps SDK for Android** and set `GOOGLE_MAPS_ANDROID_API_KEY` in the build
+  environment. Use a separate key restricted to `com.snowflow.app` and the build's
+  signing certificate. The dynamic Expo config applies it through the maps plugin;
+  rebuild the Android binary after changing it.
+
+Run `pnpm lint`, `pnpm type-check`, and `node --test tests/routeMap.test.mjs`
+to validate the frontend and the job-selection/polyline helpers.
+
 ## Get a fresh project
 
 When you're ready, run:
