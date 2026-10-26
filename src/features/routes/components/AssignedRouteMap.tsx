@@ -1,11 +1,37 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { StyleSheet } from 'react-native';
-import MapView, { Marker, Polyline } from 'react-native-maps';
+import { Image, Platform, StyleSheet } from 'react-native';
+import MapView, { Marker, Polyline, type MapMarkerProps } from 'react-native-maps';
 
-import { mapMarkerAnchor, mapMarkerImages } from '../mapMarkers';
+import { mapMarkerAnchor, mapMarkerImages, mapMarkerSize } from '../mapMarkers';
 import { getMapRouteLegs } from '../routeMap';
 import { getJobMarker, getRouteWaypoints } from '../types';
 import type { AssignedRouteMapProps } from './AssignedRouteMap.types';
+
+function MapImageMarker({ image, ...props }: Omit<MapMarkerProps, 'image' | 'children'> & { image: number }) {
+  if (Platform.OS !== 'ios') {
+    return <Marker {...props} image={image} anchor={mapMarkerAnchor} />;
+  }
+
+  // Apple's image prop uses the legacy bridge loader; a child Image supports the newer renderer.
+  return (
+    <Marker
+      {...props}
+      style={mapMarkerSize}
+      centerOffset={{
+        x: (0.5 - mapMarkerAnchor.x) * mapMarkerSize.width,
+        y: (0.5 - mapMarkerAnchor.y) * mapMarkerSize.height,
+      }}
+    >
+      <Image
+        source={image}
+        style={mapMarkerSize}
+        resizeMode="contain"
+        accessible={false}
+        onError={({ nativeEvent }) => console.warn('Apple Maps marker image failed to load:', nativeEvent.error)}
+      />
+    </Marker>
+  );
+}
 
 export default function AssignedRouteMap({
   coordinates,
@@ -60,22 +86,20 @@ export default function AssignedRouteMap({
           />
         )
       )}
-      <Marker
+      <MapImageMarker
         coordinate={depot}
         title="Route start / depot"
         description="Green snowplow marks the route start, not live GPS location."
         image={mapMarkerImages.depot}
-        anchor={mapMarkerAnchor}
         opacity={selectedStop ? 0.45 : 1}
       />
       {stops.map((stop) => (
-        <Marker
+        <MapImageMarker
           key={stop.stop_id}
           coordinate={stop}
           title={`${stop.stop_id === selectedStopId ? 'Selected job: ' : ''}#${stop.sequence_order} ${stop.address || stop.name}`}
           description={`${getJobMarker(stop.status, stop.stop_id === currentStopId).label}: ${stop.name}`}
           image={mapMarkerImages[getJobMarker(stop.status, stop.stop_id === currentStopId).kind]}
-          anchor={mapMarkerAnchor}
           opacity={selectedStop && stop.stop_id !== selectedStopId ? 0.45 : 1}
           zIndex={stop.stop_id === selectedStopId ? 2 : stop.stop_id === currentStopId ? 1 : 0}
         />

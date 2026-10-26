@@ -91,6 +91,11 @@ The original road geometry is preserved, including the final return to the depot
 
 Native marker PNGs include 1x through 4x densities (up to 160 x 208 pixels),
 rendered with supersampling and high-quality bicubic downsampling.
+iOS renders these as explicitly sized React Native `Image` children of each
+Apple Maps marker, avoiding the marker `image` prop's legacy bridge image loader.
+Apple Maps uses `centerOffset` to align the pin tip with the coordinate; Android
+keeps the marker `image` prop and normalized `anchor`. Both use a 40 x 52 point
+marker and preserve selection opacity and callouts.
 Web markers use SVG images to stay sharp at every screen density and zoom level.
 To regenerate the original artwork on Windows, run
 `powershell -File scripts\generate-map-markers.ps1`.
