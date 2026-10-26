@@ -4,12 +4,14 @@ export type RouteLeg = {
   coordinates: Coordinate[];
   color: string;
   label: string;
+  selected: boolean;
+  opacity: number;
 };
 
 type RouteWaypoint = Coordinate & { sequence_order: number; color: string };
 
 /** The API provides one overview path, so leg boundaries are approximated by snapping stops in order. */
-export function getRouteLegs(coordinates: Coordinate[], stops: RouteWaypoint[]): RouteLeg[] {
+export function getRouteLegs(coordinates: Coordinate[], stops: RouteWaypoint[], selectedSequence?: number): RouteLeg[] {
   if (coordinates.length < 2) {
     return [];
   }
@@ -29,7 +31,7 @@ export function getRouteLegs(coordinates: Coordinate[], stops: RouteWaypoint[]):
     };
   }
 
-  function addLeg(end: number, label: string, color: string) {
+  function addLeg(end: number, label: string, color: string, selected = false) {
     if (end <= cursor) {
       return;
     }
@@ -38,7 +40,13 @@ export function getRouteLegs(coordinates: Coordinate[], stops: RouteWaypoint[]):
       points.push(coordinates[index]);
     }
     points.push(pointAt(end));
-    legs.push({ coordinates: points, label, color });
+    legs.push({
+      coordinates: points,
+      label,
+      color,
+      selected,
+      opacity: selectedSequence === undefined || selected ? 1 : 0.45,
+    });
     cursor = end;
   }
 
@@ -67,11 +75,21 @@ export function getRouteLegs(coordinates: Coordinate[], stops: RouteWaypoint[]):
       }
     }
     const from = stopIndex === 0 ? 'Depot' : `Stop ${ordered[stopIndex - 1].sequence_order}`;
-    addLeg(closest, `${from} to stop ${stop.sequence_order}`, stop.color);
+    addLeg(closest, `${from} to stop ${stop.sequence_order}`, stop.color, stop.sequence_order === selectedSequence);
   });
   const from = ordered.length ? `Stop ${ordered[ordered.length - 1].sequence_order}` : 'Route start';
   addLeg(last, `${from} to depot`, '#047857');
   return legs;
+}
+
+/** Paint the selected leg last so overlapping return legs cannot hide it. */
+export function getMapRouteLegs(
+  coordinates: Coordinate[],
+  stops: RouteWaypoint[],
+  selectedSequence?: number
+): RouteLeg[] {
+  const legs = getRouteLegs(coordinates, stops, selectedSequence);
+  return selectedSequence === undefined ? legs : legs.sort((a, b) => Number(a.selected) - Number(b.selected));
 }
 
 export function isValidCoordinate(point: Coordinate): boolean {
@@ -81,6 +99,20 @@ export function isValidCoordinate(point: Coordinate): boolean {
     Math.abs(point.latitude) <= 90 &&
     Math.abs(point.longitude) <= 180
   );
+}
+
+export function getNavigationUrl(destination: Coordinate, platform: string): string {
+  if (!isValidCoordinate(destination)) {
+    throw new Error('This job has an invalid location. Contact your dispatcher.');
+  }
+  const coordinates = `${destination.latitude},${destination.longitude}`;
+  if (platform === 'ios') {
+    return `https://maps.apple.com/?daddr=${coordinates}&dirflg=d`;
+  }
+  if (platform === 'android') {
+    return `google.navigation:q=${coordinates}&mode=d`;
+  }
+  return `https://www.google.com/maps/dir/?api=1&destination=${coordinates}&travelmode=driving`;
 }
 
 /** Decodes the precision-5 encoded polyline returned by Google Routes. */

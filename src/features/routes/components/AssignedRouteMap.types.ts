@@ -6,4 +6,5 @@ export type AssignedRouteMapProps = {
   depot: Coordinate;
   stops: ActiveRouteStop[];
   currentStopId: string | null;
+  selectedStopId?: string;
 };

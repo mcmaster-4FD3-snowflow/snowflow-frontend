@@ -27,8 +27,13 @@ export default function RootLayout() {
 }
 
 function RootNavigator() {
-  const { session } = useAuth();
+  const { session, isLoading } = useAuth();
   useAuthDeepLinks();
+
+  // Preserve deep-linked job screens while the persisted session is restored.
+  if (isLoading) {
+    return null;
+  }
 
   return (
     <Stack

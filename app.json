@@ -37,7 +37,15 @@
           "imageWidth": 200
         }
       ],
-      "expo-sqlite"
+      "expo-sqlite",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow SnowFlow to select cleanup proof photos.",
+          "cameraPermission": "Allow SnowFlow to take cleanup proof photos.",
+          "microphonePermission": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
