@@ -26,7 +26,7 @@ export default function JobsScreen() {
             renderItem={({ item }) => <StopCard stop={item} />}
             ItemSeparatorComponent={ListSeparator}
             ListHeaderComponent={
-              remaining.length > 0 ? <Text style={listStyles.sectionLabel}>Assigned Operations</Text> : null
+              remaining.length > 0 ? <Text style={listStyles.sectionLabel}>Assigned Operations</Text> : undefined
             }
             ListEmptyComponent={
               <EmptyState

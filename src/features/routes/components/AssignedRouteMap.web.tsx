@@ -10,7 +10,36 @@ import { mapMarkerAnchor, mapMarkerVectorImages, mapMarkerSize } from '../mapMar
 import { getJobMarker, getRouteWaypoints } from '../types';
 import type { AssignedRouteMapProps } from './AssignedRouteMap.types';
 
-import 'leaflet/dist/leaflet.css';
+const leafletStylesheetUrl = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+let leafletStylesheetPromise: Promise<void> | undefined;
+
+function loadLeafletStylesheet() {
+  if (leafletStylesheetPromise) {
+    return leafletStylesheetPromise;
+  }
+
+  leafletStylesheetPromise = new Promise<void>((resolve, reject) => {
+    const existing = document.querySelector<HTMLLinkElement>(`link[href="${leafletStylesheetUrl}"]`);
+    if (existing?.sheet) {
+      resolve();
+      return;
+    }
+
+    const link = existing ?? document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = leafletStylesheetUrl;
+    link.onload = () => resolve();
+    link.onerror = () => {
+      leafletStylesheetPromise = undefined;
+      reject(new Error('Leaflet stylesheet failed to load.'));
+    };
+    if (!existing) {
+      document.head.appendChild(link);
+    }
+  });
+
+  return leafletStylesheetPromise;
+}
 
 const latLng = (point: Coordinate): Leaflet.LatLngTuple => [point.latitude, point.longitude];
 
@@ -23,7 +52,8 @@ export default function AssignedRouteMap({ coordinates, depot, stops, currentSto
     let map: Leaflet.Map | undefined;
     let resize: ResizeObserver | undefined;
     // Leaflet requires a DOM, so it must not be imported during Expo's static rendering.
-    void import('leaflet')
+    void loadLeafletStylesheet()
+      .then(() => import('leaflet'))
       .then((L) => {
         if (disposed || !container.current) {
           return;

@@ -1,11 +1,17 @@
 import { Stack } from 'expo-router';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { Platform } from 'react-native';
 
 import { SplashScreenController } from '@/components/SplashScreenController';
 import { AuthProvider, useAuth } from '@/features/auth/AuthProvider';
 import { useAuthDeepLinks } from '@/lib/authLinking';
 import { colors } from '@/theme';
+import LogBox from '@expo/log-box/LogBox';
+
+if (__DEV__ && Platform.OS === 'web') {
+  LogBox.ignoreLogs([/^The action 'ROUTE_NAMES_CHANGED' with payload .* was not handled by any navigator\./]);
+}
 
 export default function RootLayout() {
   return (

@@ -9,7 +9,13 @@ type IconName = keyof typeof MaterialCommunityIcons.glyphMap;
 
 function tabIcon(name: IconName) {
   return function TabIcon({ color, size }: { color: ColorValue; size: number }) {
-    return <MaterialCommunityIcons name={name} size={size} color={color} />;
+    return (
+      <MaterialCommunityIcons
+        name={name}
+        size={size}
+        color={typeof color === 'number' ? undefined : (color ?? undefined)}
+      />
+    );
   };
 }
 
