@@ -8,7 +8,6 @@ import { colors, sizes, spacing, typography } from '@/theme';
 
 import { isStopDone, type ActiveRoute } from '../types';
 import type { ActiveRouteState } from '../useActiveRoute';
-import { ConnectivityBadge } from './ConnectivityBadge';
 import { RouteProgress } from './RouteProgress';
 
 type RouteScreenLayoutProps = {
@@ -31,12 +30,9 @@ export function RouteScreenLayout({ title, state, onRetry, showProgress = true, 
 
       <View style={styles.header}>
         <View style={styles.inner}>
-          <View style={styles.titleRow}>
-            <Text style={styles.title} accessibilityRole="header">
-              {title}
-            </Text>
-            <ConnectivityBadge />
-          </View>
+          <Text style={styles.title} accessibilityRole="header">
+            {title}
+          </Text>
           {route && showProgress ? (
             <View style={styles.progress}>
               <RouteProgress completed={completed} total={stops.length} />
@@ -114,12 +110,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xxl,
     paddingTop: spacing.xl,
     paddingBottom: spacing.xxl,
-  },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.md,
   },
   title: typography.title,
   progress: {
