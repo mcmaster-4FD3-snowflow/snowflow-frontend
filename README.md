@@ -46,6 +46,39 @@ only, with an explicit notice; no alternative routes or fuel estimates are fabri
 Pull down to refresh. **Report An Issue** opens a placeholder and submits nothing
 until a reporting endpoint is available.
 
+### Job details and cleanup proof
+
+Tap an assigned job in **Jobs**, or the current-job card in **Overview**, to open
+`/jobs/[stopId]`. Details and proof screens stay inside the Jobs tab, keeping the
+bottom navigation visible. The details screen uses the same map component and
+geometry and status colors as Overview. The selected job's incoming assigned leg
+and marker are fully opaque, with the leg drawn thicker and above other legs.
+Other route legs and markers (including the depot) use 45% opacity.
+The legend matches the route colors and opacity. Overview remains fully opaque.
+The highlighted leg starts at the preceding assigned stop (or depot), not live GPS.
+Leg boundaries remain approximate because the API supplies one overview polyline.
+
+**Start Navigation** opens Apple Maps on iOS, Google Maps navigation on Android,
+and Google Maps directions on web, with the selected job's coordinates as the
+destination. The external map app determines the driver's starting location.
+Site phone numbers are not in the active-route response, so no placeholder
+phone number or copy action is shown.
+
+The camera button opens `/jobs/[stopId]/proof`. Drivers can take a photo or choose
+one from their library, preview it, retake/replace it, or cancel. Camera permission
+is requested when needed; microphone permission is disabled. The native picker
+configuration requires rebuilding development/standalone binaries.
+On web, camera capture depends on browser/device support (mobile browsers may
+offer camera capture; desktop browsers can fall back to a file picker).
+
+**Server upload is not implemented in this iteration.** Upload explicitly reports
+that nothing was sent or saved. Photo previews are held only in screen state and
+discarded when leaving the proof screen. No stop status, progress, or History is
+changed. When backend/storage support is added, successful proof submission should
+mark the job completed; simply selecting a photo must never do so.
+Jobs no longer on the active route show an unavailable state; finished jobs cannot
+accept new proof.
+
 ### Maps
 
 Each route leg matches its destination job marker: red for the current / active
@@ -58,6 +91,11 @@ The original road geometry is preserved, including the final return to the depot
 
 Native marker PNGs include 1x through 4x densities (up to 160 x 208 pixels),
 rendered with supersampling and high-quality bicubic downsampling.
+iOS renders these as explicitly sized React Native `Image` children of each
+Apple Maps marker, avoiding the marker `image` prop's legacy bridge image loader.
+Apple Maps uses `centerOffset` to align the pin tip with the coordinate; Android
+keeps the marker `image` prop and normalized `anchor`. Both use a 40 x 52 point
+marker and preserve selection opacity and callouts.
 Web markers use SVG images to stay sharp at every screen density and zoom level.
 To regenerate the original artwork on Windows, run
 `powershell -File scripts\generate-map-markers.ps1`.
@@ -72,7 +110,7 @@ To regenerate the original artwork on Windows, run
   signing certificate. The dynamic Expo config applies it through the maps plugin;
   rebuild the Android binary after changing it.
 
-Run `pnpm lint`, `pnpm type-check`, and `node --test tests/routeMap.test.mjs`
+Run `pnpm lint`, `pnpm type-check`, and `node --test tests/*.test.mjs`
 to validate the frontend and the job-selection/polyline helpers.
 
 ## Get a fresh project

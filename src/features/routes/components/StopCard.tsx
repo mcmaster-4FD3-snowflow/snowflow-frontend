@@ -1,4 +1,4 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors, radii, shadows, spacing } from '@/theme';
 
@@ -11,15 +11,17 @@ const STATUS_LABEL: Record<ActiveRouteStop['status'], string> = {
   SKIPPED: 'Skipped',
 };
 
-export function StopCard({ stop }: { stop: ActiveRouteStop }) {
+export function StopCard({ stop, onPress }: { stop: ActiveRouteStop; onPress: () => void }) {
   const isActive = stop.status === 'EN_ROUTE';
   const title = stop.address || stop.name;
 
   return (
-    <View
-      style={[styles.card, isActive && styles.cardActive]}
-      accessible
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => [styles.card, isActive && styles.cardActive, pressed && { opacity: 0.7 }]}
+      accessibilityRole="button"
       accessibilityLabel={`Stop ${stop.sequence_order}, ${title}, ${STATUS_LABEL[stop.status]}`}
+      accessibilityHint="View job details"
     >
       <View style={[styles.sequence, isActive && styles.sequenceActive]}>
         <Text style={styles.sequenceText}>#{stop.sequence_order}</Text>
@@ -32,7 +34,7 @@ export function StopCard({ stop }: { stop: ActiveRouteStop }) {
       <View style={[styles.pill, isActive && styles.pillActive]}>
         <Text style={[styles.pillText, isActive && styles.pillTextActive]}>{STATUS_LABEL[stop.status]}</Text>
       </View>
-    </View>
+    </Pressable>
   );
 }
 

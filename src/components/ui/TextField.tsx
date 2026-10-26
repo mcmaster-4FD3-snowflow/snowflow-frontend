@@ -1,6 +1,6 @@
 import { Feather } from '@expo/vector-icons';
 import { useState, type ReactNode, type Ref } from 'react';
-import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
+import { StyleSheet, TextInput, View, type TextInputInstance, type TextInputProps } from 'react-native';
 
 import { colors, radii, sizes, spacing, typography } from '@/theme';
 
@@ -8,7 +8,7 @@ export type TextFieldProps = TextInputProps & {
   icon: keyof typeof Feather.glyphMap;
   trailing?: ReactNode;
   hasError?: boolean;
-  ref?: Ref<TextInput>;
+  ref?: Ref<TextInputInstance>;
 };
 
 export function TextField({ icon, trailing, hasError = false, style, onFocus, onBlur, ...inputProps }: TextFieldProps) {

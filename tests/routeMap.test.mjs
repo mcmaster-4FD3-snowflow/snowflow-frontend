@@ -6,6 +6,7 @@ import {
   decodeRoutePolyline,
   formatRouteDuration,
   getRouteLegs,
+  getMapRouteLegs,
   isValidCoordinate,
 } from '../src/features/routes/routeMap.ts';
 import {
@@ -216,4 +217,59 @@ test('route legs and job markers share backend status colors without promoting p
     assert.equal(legs[5].color, '#047857');
   }
   assert.equal('color' in stops[0], false);
+});
+
+test('highlights only the incoming selected job leg and preserves the full assigned path', () => {
+  const points = [0, 1, 2, 3, 4].map((longitude) => ({ latitude: 0, longitude }));
+  const stops = [
+    { ...points[3], sequence_order: 7, color: '#DC2626' },
+    { ...points[1], sequence_order: 2, color: '#6246F5' },
+  ];
+  const normal = getRouteLegs(points, stops);
+  const selected = getRouteLegs(points, stops, 7);
+  assert.deepEqual(selected.map((leg) => leg.coordinates), normal.map((leg) => leg.coordinates));
+  assert.deepEqual(selected.map((leg) => leg.color), normal.map((leg) => leg.color));
+  assert.deepEqual(selected.map((leg) => leg.opacity), [0.45, 1, 0.45]);
+  assert.deepEqual(selected.map((leg) => leg.selected), [false, true, false]);
+  assert.ok(normal.every((leg) => leg.opacity === 1 && !leg.selected));
+  assert.equal(selected[1].label, 'Stop 2 to stop 7');
+  assert.deepEqual(getRouteLegs(points, stops, 2).map((leg) => leg.color), ['#6246F5', '#DC2626', '#047857']);
+  assert.deepEqual(getRouteLegs(points, stops, 2).map((leg) => leg.opacity), [1, 0.45, 0.45]);
+  assert.deepEqual(stops.map((stop) => stop.color), ['#DC2626', '#6246F5']);
+});
+
+test('selected highlighting handles missing geometry and colocated stops without inventing a route', () => {
+  const points = [0, 1, 2].map((longitude) => ({ latitude: 0, longitude }));
+  const stops = [
+    { ...points[1], sequence_order: 1, color: '#DC2626' },
+    { ...points[1], sequence_order: 2, color: '#6246F5' },
+  ];
+  assert.deepEqual(getRouteLegs([], stops, 2), []);
+  assert.deepEqual(getRouteLegs([points[0]], stops, 2), []);
+  const legs = getRouteLegs(points, stops, 2);
+  assert.ok(legs.every((leg) => leg.opacity === 0.45 && !leg.selected));
+  assert.deepEqual(legs[0].coordinates[0], points[0]);
+  assert.deepEqual(legs.at(-1).coordinates.at(-1), points.at(-1));
+});
+
+test('paints the selected leg above overlapping return geometry without changing overview order', () => {
+  const points = [0, 1, 2, 1, 0].map((longitude) => ({ latitude: 0, longitude }));
+  const stops = [{ ...points[2], sequence_order: 1, color: '#DC2626' }];
+  assert.deepEqual(getMapRouteLegs(points, stops), getRouteLegs(points, stops));
+  const selected = getMapRouteLegs(points, stops, 1);
+  assert.deepEqual(selected.map((leg) => leg.color), ['#047857', '#DC2626']);
+  assert.deepEqual(selected.map((leg) => leg.opacity), [0.45, 1]);
+  assert.deepEqual(selected.at(-1).coordinates, points.slice(0, 3));
+});
+
+test('selection uses job identity rather than color when multiple pending legs share purple', () => {
+  const points = [0, 1, 2, 3].map((longitude) => ({ latitude: 0, longitude }));
+  const stops = [1, 2].map((sequence_order) => ({
+    ...points[sequence_order], sequence_order, color: '#6246F5',
+  }));
+  const legs = getMapRouteLegs(points, stops, 1);
+  assert.equal(legs.at(-1).label, 'Depot to stop 1');
+  assert.equal(legs.at(-1).opacity, 1);
+  assert.ok(legs.slice(0, -1).every((leg) => leg.opacity === 0.45 && !leg.selected));
+  assert.equal(legs[0].color, '#6246F5');
 });

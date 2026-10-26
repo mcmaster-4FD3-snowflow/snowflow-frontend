@@ -5,25 +5,62 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { colors, spacing } from '@/theme';
 
-import { getRouteLegs, type Coordinate } from '../routeMap';
+import { getMapRouteLegs, type Coordinate } from '../routeMap';
 import { mapMarkerAnchor, mapMarkerVectorImages, mapMarkerSize } from '../mapMarkers';
 import { getJobMarker, getRouteWaypoints } from '../types';
 import type { AssignedRouteMapProps } from './AssignedRouteMap.types';
 
-import 'leaflet/dist/leaflet.css';
+const leafletStylesheetUrl = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+let leafletStylesheetPromise: Promise<void> | undefined;
+
+function loadLeafletStylesheet() {
+  if (leafletStylesheetPromise) {
+    return leafletStylesheetPromise;
+  }
+
+  leafletStylesheetPromise = new Promise<void>((resolve, reject) => {
+    const existing = document.querySelector<HTMLLinkElement>(`link[href="${leafletStylesheetUrl}"]`);
+    if (existing?.sheet) {
+      resolve();
+      return;
+    }
+
+    const link = existing ?? document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = leafletStylesheetUrl;
+    link.onload = () => resolve();
+    link.onerror = () => {
+      leafletStylesheetPromise = undefined;
+      reject(new Error('Leaflet stylesheet failed to load.'));
+    };
+    if (!existing) {
+      document.head.appendChild(link);
+    }
+  });
+
+  return leafletStylesheetPromise;
+}
 
 const latLng = (point: Coordinate): Leaflet.LatLngTuple => [point.latitude, point.longitude];
 
-export default function AssignedRouteMap({ coordinates, depot, stops, currentStopId }: AssignedRouteMapProps) {
+export default function AssignedRouteMap({
+  coordinates,
+  depot,
+  stops,
+  currentStopId,
+  selectedStopId,
+}: AssignedRouteMapProps) {
   const container = useRef<HTMLDivElement>(null);
   const [error, setError] = useState(false);
+  const selectedStop = stops.find((stop) => stop.stop_id === selectedStopId);
 
   useEffect(() => {
     let disposed = false;
     let map: Leaflet.Map | undefined;
     let resize: ResizeObserver | undefined;
     // Leaflet requires a DOM, so it must not be imported during Expo's static rendering.
-    void import('leaflet')
+    void loadLeafletStylesheet()
+      .then(() => import('leaflet'))
       .then((L) => {
         if (disposed || !container.current) {
           return;
@@ -40,10 +77,20 @@ export default function AssignedRouteMap({ coordinates, depot, stops, currentSto
           }
         });
         tiles.addTo(map);
-        for (const leg of getRouteLegs(coordinates, getRouteWaypoints(stops, currentStopId))) {
+        for (const leg of getMapRouteLegs(
+          coordinates,
+          getRouteWaypoints(stops, currentStopId),
+          selectedStop?.sequence_order
+        )) {
           const label = document.createElement('span');
           label.textContent = leg.label;
-          L.polyline(leg.coordinates.map(latLng), { color: leg.color, weight: 6 }).bindTooltip(label).addTo(map);
+          L.polyline(leg.coordinates.map(latLng), {
+            color: leg.color,
+            weight: leg.selected ? 8 : 6,
+            opacity: leg.opacity,
+          })
+            .bindTooltip(label)
+            .addTo(map);
         }
         const depotLabel = document.createElement('span');
         depotLabel.textContent = 'Route start / depot (not live GPS location)';
@@ -58,6 +105,7 @@ export default function AssignedRouteMap({ coordinates, depot, stops, currentSto
           icon: markerIcon(mapMarkerVectorImages.depot),
           title: 'Route start / depot (not live GPS location)',
           alt: 'Green snowplow pin: route start / depot, not live GPS location',
+          opacity: selectedStop ? 0.45 : 1,
         })
           .bindTooltip(depotLabel)
           .addTo(map);
@@ -65,12 +113,14 @@ export default function AssignedRouteMap({ coordinates, depot, stops, currentSto
           const current = stop.stop_id === currentStopId;
           const marker = getJobMarker(stop.status, current);
           const label = document.createElement('span');
-          label.textContent = `${current ? 'Current job: ' : ''}#${stop.sequence_order} ${stop.address || stop.name}`;
+          const selected = stop.stop_id === selectedStopId;
+          label.textContent = `${selected ? 'Selected job: ' : current ? 'Current job: ' : ''}#${stop.sequence_order} ${stop.address || stop.name}`;
           L.marker(latLng(stop), {
             icon: markerIcon(mapMarkerVectorImages[marker.kind]),
             title: label.textContent,
-            alt: `${marker.label}, stop ${stop.sequence_order}`,
-            zIndexOffset: current ? 1000 : 0,
+            alt: `${selected ? 'Selected job, ' : ''}${marker.label}, stop ${stop.sequence_order}`,
+            opacity: selectedStop && !selected ? 0.45 : 1,
+            zIndexOffset: selected ? 2000 : current ? 1000 : 0,
           })
             .bindTooltip(label)
             .addTo(map);
@@ -96,14 +146,18 @@ export default function AssignedRouteMap({ coordinates, depot, stops, currentSto
       resize?.disconnect();
       map?.remove();
     };
-  }, [coordinates, depot, stops, currentStopId]);
+  }, [coordinates, depot, stops, currentStopId, selectedStopId, selectedStop]);
 
   return (
     <View style={StyleSheet.absoluteFill}>
       <div
         ref={container}
         role="region"
-        aria-label="Assigned route map with depot and job locations"
+        aria-label={
+          selectedStop
+            ? `Assigned route map highlighting the leg to job ${selectedStop.sequence_order}`
+            : 'Assigned route map with depot and job locations'
+        }
         style={{ width: '100%', height: '100%', zIndex: 0 }}
       />
       {error ? (

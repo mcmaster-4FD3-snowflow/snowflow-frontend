@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { FlatList, RefreshControl, Text } from 'react-native';
 
 import {
@@ -23,10 +24,15 @@ export default function JobsScreen() {
           <FlatList
             data={remaining}
             keyExtractor={(stop) => stop.stop_id}
-            renderItem={({ item }) => <StopCard stop={item} />}
+            renderItem={({ item }) => (
+              <StopCard
+                stop={item}
+                onPress={() => router.push({ pathname: '/jobs/[stopId]', params: { stopId: item.stop_id } })}
+              />
+            )}
             ItemSeparatorComponent={ListSeparator}
             ListHeaderComponent={
-              remaining.length > 0 ? <Text style={listStyles.sectionLabel}>Assigned Operations</Text> : null
+              remaining.length > 0 ? <Text style={listStyles.sectionLabel}>Assigned Operations</Text> : undefined
             }
             ListEmptyComponent={
               <EmptyState
