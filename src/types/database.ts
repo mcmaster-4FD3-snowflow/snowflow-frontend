@@ -35,3 +35,32 @@ export function fullName(profile: Profile): string | null {
   const name = [profile.first_name, profile.last_name].filter(Boolean).join(' ').trim();
   return name.length > 0 ? name : null;
 }
+
+export type JobStatus = 'PENDING' | 'DISPATCHED' | 'COMPLETED' | 'CANCELLED';
+
+export type Job = {
+  id: string;
+  location_id: string;
+  status: JobStatus;
+  triggered_by: string;
+  trigger_depth_cm: number | null;
+  created_at: string;
+};
+
+export function isJobCompleted(status: JobStatus): boolean {
+  return status === 'COMPLETED';
+}
+
+export type Driver = {
+  id: string;
+  first_name: string | null;
+  last_name: string | null;
+  phone_number: string;
+  truck_identifier: string;
+  is_active: boolean;
+  created_at: string;
+};
+
+export function isDriverActive(driver: Driver): boolean {
+  return driver.is_active;
+}

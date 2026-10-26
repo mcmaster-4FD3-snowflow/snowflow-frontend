@@ -1,19 +1,16 @@
 import { colors, radii, spacing, typography } from '@/theme';
 import { Feather } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
-import {
-    ActivityIndicator,
-    Pressable,
-    ScrollView,
-    StyleSheet,
-    Text,
-    View
-} from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PrimaryButton } from '@/components/ui/PrimaryButton';
+import { AddDriverModal } from '@/features/manager/components/AddDriverModal';
+import { AddJobModal } from '@/features/manager/components/AddJobModal';
 import { IssueCard } from '@/features/manager/components/IssueCard';
 import { StatCard } from '@/features/manager/components/StatCard';
+import { driverCounts, useDrivers, type DriversState } from '@/features/manager/useDrivers';
+import { jobCounts, useJobs, type JobsState } from '@/features/manager/useJobs';
 
 interface LiveIssue {
   id: string;
@@ -24,12 +21,44 @@ interface LiveIssue {
   location: string;
 }
 
+function ActiveDriversDisplay(state: DriversState): { value: string; progress: number } {
+  if (state.status !== 'success') {
+    return { value: '—', progress: 0 };
+
+  }
+
+  const { active, total } = driverCounts(state.drivers);
+
+  return {
+    value: `${active}/${total}`,
+    progress: total === 0 ? 0 : active / total,
+  };
+}
+
+function JobsDoneDisplay(state: JobsState): { value: string; progress: number } {
+  if (state.status !== 'success') {
+    return { value: '—', progress: 0 };
+
+  }
+
+  const { completed, total } = jobCounts(state.jobs);
+
+  return {
+    value: `${completed}/${total}`,
+    progress: total === 0 ? 0 : completed / total,
+  };
+}
+
 export default function ManagerHomeScreen() {
   const insets = useSafeAreaInsets();
-  const [activeDriversCount, setActiveDriversCount] = useState<string>('3/8');
-  const [jobsDoneCount, setJobsDoneCount] = useState<string>('24/39');
+  const { state: jobsDoneState } = useJobs();
+  const jobsDone = JobsDoneDisplay(jobsDoneState);
+  const { state: activeDriversState } = useDrivers();
+  const activeDrivers = ActiveDriversDisplay(activeDriversState);
   const [issues, setIssues] = useState<LiveIssue[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isAddDriverOpen, setIsAddDriverOpen] = useState(false);
+  const [isAddJobOpen, setIsAddJobOpen] = useState(false);
 
   useEffect(() => {
     async function fetchDashboardData() {
@@ -59,7 +88,7 @@ export default function ManagerHomeScreen() {
             timestamp: '8:10 AM',
             issueTag: 'Equipment Malfunction',
             location: '102 Bay Street',
-          }
+          },
         ]);
       } catch (err) {
         console.error('Error fetching live operations:', err);
@@ -73,14 +102,15 @@ export default function ManagerHomeScreen() {
 
   const handleAction = (type: 'driver' | 'job' | 'issue', payload?: any) => {
     console.log(`Action handled: ${type}`, payload);
+
   };
 
   return (
     <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom || spacing.xl }]}>
       <View style={styles.headerRow}>
         <Text style={styles.headerTitle}>SnowFlow Manager</Text>
-        <Pressable 
-          style={styles.notificationButton} 
+        <Pressable
+          style={styles.notificationButton}
           hitSlop={8}
           onPress={() => handleAction('issue', 'notification_center')}
         >
@@ -93,27 +123,22 @@ export default function ManagerHomeScreen() {
 
       <View style={styles.contentBody}>
         <View style={styles.statsGrid}>
-          <StatCard 
-            label="ACTIVE DRIVERS" 
-            value={activeDriversCount} 
-            progress={3 / 8} 
-            isCircular={true} 
+          <StatCard
+            label="ACTIVE DRIVERS"
+            value={activeDrivers.value}
+            progress={activeDrivers.progress}
+            isCircular={true}
           />
-          <StatCard 
-            label="JOBS DONE" 
-            value={jobsDoneCount} 
-            progress={24 / 39} 
-            isCircular={false} 
-          />
+          <StatCard label="JOBS DONE" value={jobsDone.value} progress={jobsDone.progress} isCircular={false} />
         </View>
 
         <Text style={styles.sectionTitle}>Live Flags & Issues</Text>
-        
+
         <View style={styles.issuesWrapper}>
           {isLoading ? (
             <ActivityIndicator size="small" color={colors.primary} style={{ marginVertical: spacing.xl }} />
           ) : (
-            <ScrollView 
+            <ScrollView
               contentContainerStyle={styles.issuesScrollContainer}
               showsVerticalScrollIndicator={true}
               nestedScrollEnabled={true}
@@ -134,16 +159,13 @@ export default function ManagerHomeScreen() {
         </View>
 
         <View style={styles.actionButtonsContainer}>
-          <PrimaryButton 
-            label="Add new driver" 
-            onPress={() => handleAction('driver')} 
-          />
-          <PrimaryButton 
-            label="Add new job" 
-            onPress={() => handleAction('job')} 
-          />
+          <PrimaryButton label="Add new driver" onPress={() => setIsAddDriverOpen(true)} />
+          <PrimaryButton label="Add new job" onPress={() => setIsAddJobOpen(true)} />
         </View>
       </View>
+
+      <AddDriverModal visible={isAddDriverOpen} onClose={() => setIsAddDriverOpen(false)} />
+      <AddJobModal visible={isAddJobOpen} onClose={() => setIsAddJobOpen(false)} />
     </View>
   );
 }
@@ -206,7 +228,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
   },
   issuesWrapper: {
-    height: 350, 
+    height: 350,
     borderRadius: radii.lg,
     overflow: 'hidden',
   },

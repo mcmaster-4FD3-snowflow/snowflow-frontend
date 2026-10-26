@@ -59,7 +59,7 @@ export default function TabsLayout() {
         <Tabs.Screen name="more" options={{ title: 'More', tabBarIcon: tabIcon('dots-horizontal') }} />
       </Tabs.Protected>
       <Tabs.Protected guard={isManager}>
-        <Tabs.Screen name="dashboard" options={{ title: 'Overview', tabBarIcon: tabIcon('view-dashboard-outline') }} />
+        <Tabs.Screen name="home" options={{ title: 'Overview', tabBarIcon: tabIcon('view-dashboard-outline') }} />
         <Tabs.Screen name="live-map" options={{ title: 'Live Map', tabBarIcon: tabIcon('map-outline') }} />
         <Tabs.Screen name="drivers-list" options={{ title: 'Drivers', tabBarIcon: tabIcon('account-group-outline') }} />
         <Tabs.Screen name="jobs-list" options={{ title: 'Jobs', tabBarIcon: tabIcon('briefcase-outline') }} />
