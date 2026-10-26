@@ -18,8 +18,37 @@ export class ApiError extends Error {
   }
 }
 
+const pendingGets = new Map<string, Promise<unknown>>();
+
 /** Calls the SnowFlow backend with the signed-in user's Supabase access token. */
 export async function apiGet<T>(path: string, signal?: AbortSignal): Promise<T> {
+  if (signal) {
+    return requestGet<T>(path, signal);
+
+  }
+
+  const pending = pendingGets.get(path);
+
+  if (pending) {
+    return pending as Promise<T>;
+
+  }
+
+  const request = requestGet<T>(path);
+  pendingGets.set(path, request);
+
+  try {
+    return await request;
+
+  } finally {
+    if (pendingGets.get(path) === request) {
+      pendingGets.delete(path);
+
+    }
+  }
+}
+
+async function requestGet<T>(path: string, signal?: AbortSignal): Promise<T> {
   // getSession() refreshes an expired access token before returning it.
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
