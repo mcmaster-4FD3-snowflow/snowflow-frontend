@@ -30,7 +30,7 @@ export function useActiveRoute() {
   const load = useCallback(async () => {
     const requestId = ++latestRequest.current;
     try {
-      const route = await apiGet<ActiveRoute>('/routes/active');
+      const route = await apiGet<ActiveRoute>('/driver/route');
       if (requestId === latestRequest.current) {
         setState({ status: 'success', route });
       }

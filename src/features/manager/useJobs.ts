@@ -67,7 +67,7 @@ export function useJobs() {
     const requestId = ++latestRequest.current;
 
     try {
-      const jobs = await apiGet<Job[]>('/jobs');
+      const jobs = await apiGet<Job[]>('/manager/jobs');
 
       if (requestId !== latestRequest.current) {
         return;
