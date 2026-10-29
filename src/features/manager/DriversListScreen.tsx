@@ -4,12 +4,9 @@ import { useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AddDriverModal } from '@/features/manager/components/AddDriverModal';
 import { DriverListCard } from '@/features/manager/components/DriverListCard';
-import { driverCounts, useDrivers } from '@/features/manager/useDrivers';
+import { driverCounts, useDrivers, type DriverFilter } from '@/features/manager/useDrivers';
 import { isDriverActive, type Driver } from '@/types/database';
-
-type DriverFilter = 'all' | 'active' | 'inactive';
 
 type NumberedDriver = {
   driver: Driver;
@@ -59,10 +56,9 @@ function matchesQuery(driver: Driver, query: string): boolean {
 
 export default function DriversListScreen() {
   const insets = useSafeAreaInsets();
-  const { state, retry } = useDrivers();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<DriverFilter>('all');
-  const [isAddDriverOpen, setIsAddDriverOpen] = useState(false);
+  const { state, retry } = useDrivers(filter);
 
   const numbered = useMemo<NumberedDriver[]>(() => {
     if (state.status !== 'success') {
@@ -94,14 +90,6 @@ export default function DriversListScreen() {
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <View style={styles.headerRow}>
         <Text style={styles.headerTitle}>Drivers</Text>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Add driver"
-          hitSlop={8}
-          onPress={() => setIsAddDriverOpen(true)}
-        >
-          <Feather name="plus" size={28} color={colors.primary} />
-        </Pressable>
       </View>
 
       <View style={styles.search}>
@@ -164,7 +152,6 @@ export default function DriversListScreen() {
         />
       ) : null}
 
-      <AddDriverModal visible={isAddDriverOpen} onClose={() => setIsAddDriverOpen(false)} />
     </View>
   );
 }

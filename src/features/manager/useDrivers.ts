@@ -9,6 +9,8 @@ export function driverCounts(drivers: Driver[]) {
 
 }
 
+export type DriverFilter = 'all' | 'active' | 'inactive';
+
 export type DriversState =
   { status: 'loading' } | { status: 'success'; drivers: Driver[] } | { status: 'error'; message: string };
 
@@ -25,7 +27,7 @@ function describeError(error: unknown): string {
 
 }
 
-export function useDrivers() {
+export function useDrivers(filter: DriverFilter = 'all') {
   const [state, setState] = useState<DriversState>({ status: 'loading' });
   const latestRequest = useRef(0);
 
@@ -33,7 +35,8 @@ export function useDrivers() {
     const requestId = ++latestRequest.current;
 
     try {
-      const drivers = await apiGet<Driver[]>('/manager/drivers');
+      const path = filter === 'all' ? '/manager/drivers' : `/manager/drivers/${filter}`;
+      const drivers = await apiGet<Driver[]>(path);
 
       if (requestId !== latestRequest.current) {
         return;
@@ -49,7 +52,7 @@ export function useDrivers() {
       console.warn('GET /manager/drivers failed:', error);
       setState({ status: 'error', message: describeError(error) });
     }
-  }, []);
+  }, [filter]);
 
   useFocusEffect(
     useCallback(() => {

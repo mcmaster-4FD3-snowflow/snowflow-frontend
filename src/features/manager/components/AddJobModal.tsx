@@ -1,72 +1,90 @@
 import { BaseModal } from '@/components/ui/BaseModal';
+import { ApiError, apiPost } from '@/lib/api';
 import { colors, radii, spacing } from '@/theme';
-import { Feather } from '@expo/vector-icons';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-
-export type NewJob = {
-  customerName: string;
-  customerPhone: string;
-  streetAddress: string;
-  postalCode: string;
-  unit: string;
-  driverName: string | null;
-};
+import type { Customer, JobWithLocation, Location } from '@/types/database';
 
 type AddJobModalProps = {
   visible: boolean;
   onClose: () => void;
-  onSubmit?: (job: NewJob) => void;
-  driverOptions?: readonly string[];
-
+  onCreated: () => void;
 };
 
-export function AddJobModal({ visible, onClose, onSubmit, driverOptions = [] }: AddJobModalProps) {
+export function AddJobModal({ visible, onClose, onCreated }: AddJobModalProps) {
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
+  const [siteName, setSiteName] = useState('');
   const [streetAddress, setStreetAddress] = useState('');
   const [postalCode, setPostalCode] = useState('');
   const [unit, setUnit] = useState('');
-  const [driverName, setDriverName] = useState<string | null>(null);
-  const [driverOpen, setDriverOpen] = useState(false);
+  const [customerId, setCustomerId] = useState<string | null>(null);
+  const [locationId, setLocationId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
   const resetForm = () => {
     setCustomerName('');
     setCustomerPhone('');
+    setSiteName('');
     setStreetAddress('');
     setPostalCode('');
     setUnit('');
-    setDriverName(null);
-    setDriverOpen(false);
+    setCustomerId(null);
+    setLocationId(null);
+    setError(null);
 
   };
 
   const close = () => {
-    resetForm();
-    onClose();
+    if (!saving) onClose();
 
   };
 
-  const handleAdd = () => {
-    const job: NewJob = {
-      customerName: customerName.trim(),
-      customerPhone: customerPhone.trim(),
-      streetAddress: streetAddress.trim(),
-      postalCode: postalCode.trim(),
-      unit: unit.trim(),
-      driverName,
-    };
-    if (!job.customerName || !job.customerPhone || !job.streetAddress || !job.postalCode) {
+  const handleAdd = async () => {
+    const companyName = customerName.trim();
+    const phone = customerPhone.trim();
+    const address = [streetAddress.trim(), unit.trim() ? `Unit ${unit.trim()}` : '', postalCode.trim()]
+      .filter(Boolean)
+      .join(', ');
+    if (!companyName || !phone || !siteName.trim() || !streetAddress.trim() || !postalCode.trim()) {
       return;
     }
-    onSubmit?.(job);
-    close();
+    setSaving(true);
+    setError(null);
+    try {
+      let resolvedCustomerId = customerId;
+      if (!resolvedCustomerId) {
+        const customer = await apiPost<Customer>('/manager/customers', {
+          company_name: companyName,
+          phone,
+        });
+        resolvedCustomerId = customer.id;
+        setCustomerId(resolvedCustomerId);
+      }
 
-  };
+      let resolvedLocationId = locationId;
+      if (!resolvedLocationId) {
+        const location = await apiPost<Location>('/manager/locations', {
+          customer_id: resolvedCustomerId,
+          name: siteName.trim(),
+          address,
+        });
+        resolvedLocationId = location.id;
+        setLocationId(resolvedLocationId);
+      }
 
-  const handleSelectDriver = (option: string) => {
-    setDriverName(option);
-    setDriverOpen(false);
+      await apiPost<JobWithLocation[]>('/manager/jobs', {
+        jobs: [{ location_id: resolvedLocationId }],
+      });
+      onCreated();
+      resetForm();
+      onClose();
+    } catch (cause) {
+      setError(cause instanceof ApiError ? cause.message : "Couldn't add this job. Check your connection and try again.");
+    } finally {
+      setSaving(false);
+    }
 
   };
 
@@ -74,14 +92,14 @@ export function AddJobModal({ visible, onClose, onSubmit, driverOptions = [] }: 
     <BaseModal visible={visible} title="Add New Job" onClose={close}>
       <ScrollView style={styles.formScroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <View style={styles.field}>
-          <Text style={styles.label}>Customer Name</Text>
+          <Text style={styles.label}>Company Name</Text>
           <TextInput
             value={customerName}
             onChangeText={setCustomerName}
-            placeholder="Individual or business name"
+            placeholder="Business or organization"
             placeholderTextColor={colors.placeholder}
+            editable={!saving && !customerId}
             autoCapitalize="words"
-            autoComplete="name"
             style={styles.input}
           />
         </View>
@@ -93,8 +111,22 @@ export function AddJobModal({ visible, onClose, onSubmit, driverOptions = [] }: 
             onChangeText={setCustomerPhone}
             placeholder="555-555-5555"
             placeholderTextColor={colors.placeholder}
+            editable={!saving && !customerId}
             keyboardType="phone-pad"
             autoComplete="tel"
+            style={styles.input}
+          />
+        </View>
+
+        <View style={styles.field}>
+          <Text style={styles.label}>Service Location Name</Text>
+          <TextInput
+            value={siteName}
+            onChangeText={setSiteName}
+            placeholder="Main entrance, north lot..."
+            placeholderTextColor={colors.placeholder}
+            editable={!saving && !locationId}
+            autoCapitalize="words"
             style={styles.input}
           />
         </View>
@@ -104,8 +136,9 @@ export function AddJobModal({ visible, onClose, onSubmit, driverOptions = [] }: 
           <TextInput
             value={streetAddress}
             onChangeText={setStreetAddress}
-            placeholder="Customer street name"
+            placeholder="Street, city, province"
             placeholderTextColor={colors.placeholder}
+            editable={!saving && !locationId}
             autoCapitalize="words"
             autoComplete="street-address"
             style={styles.input}
@@ -119,6 +152,7 @@ export function AddJobModal({ visible, onClose, onSubmit, driverOptions = [] }: 
             onChangeText={setPostalCode}
             placeholder="A1A 1A1"
             placeholderTextColor={colors.placeholder}
+            editable={!saving && !locationId}
             autoCapitalize="characters"
             autoComplete="postal-code"
             style={styles.input}
@@ -132,43 +166,18 @@ export function AddJobModal({ visible, onClose, onSubmit, driverOptions = [] }: 
             onChangeText={setUnit}
             placeholder="Unit number"
             placeholderTextColor={colors.placeholder}
+            editable={!saving && !locationId}
             style={styles.input}
           />
         </View>
 
-        <View style={styles.field}>
-          <Text style={styles.label}>Assign Driver (optional)</Text>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ expanded: driverOpen }}
-            style={styles.select}
-            onPress={() => setDriverOpen((open) => !open)}
-          >
-            <Text style={driverName ? styles.selectValue : styles.placeholder}>{driverName ?? 'Select a driver'}</Text>
-            <View style={styles.chevron}>
-              <Feather name={driverOpen ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textMuted} />
-            </View>
-          </Pressable>
-          {driverOpen ? (
-            <View style={styles.menu}>
-              {driverOptions.length === 0 ? (
-                <Text style={styles.menuEmpty}>No drivers to assign</Text>
-              ) : (
-                driverOptions.map((option) => (
-                  <Pressable key={option} style={styles.menuItem} onPress={() => handleSelectDriver(option)}>
-                    <Text style={styles.menuItemText}>{option}</Text>
-                  </Pressable>
-                ))
-              )}
-            </View>
-          ) : null}
-        </View>
+        {error ? <Text style={styles.error}>{error}</Text> : null}
 
         <View style={styles.buttonStack}>
-          <Pressable style={styles.addButton} onPress={handleAdd}>
-            <Text style={styles.addButtonText}>Add Job</Text>
+          <Pressable style={[styles.addButton, saving && styles.disabledButton]} onPress={() => void handleAdd()} disabled={saving}>
+            <Text style={styles.addButtonText}>{saving ? 'Adding...' : 'Add Job'}</Text>
           </Pressable>
-          <Pressable style={styles.cancelButton} onPress={close}>
+          <Pressable style={styles.cancelButton} onPress={close} disabled={saving}>
             <Text style={styles.cancelButtonText}>Cancel</Text>
           </Pressable>
         </View>
@@ -200,60 +209,7 @@ const styles = StyleSheet.create({
     color: colors.text,
     backgroundColor: colors.surface,
   },
-  select: {
-    minHeight: 48,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radii.lg,
-    paddingLeft: spacing.lg,
-    paddingRight: spacing.sm,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: colors.surface,
-  },
-  selectValue: {
-    flex: 1,
-    fontSize: 16,
-    color: colors.text,
-  },
-  placeholder: {
-    flex: 1,
-    fontSize: 16,
-    color: colors.placeholder,
-  },
-  chevron: {
-    width: 28,
-    height: 28,
-    borderRadius: radii.pill,
-    backgroundColor: '#EEEAFE',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  menu: {
-    marginTop: spacing.xs,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radii.lg,
-    overflow: 'hidden',
-    backgroundColor: colors.surface,
-  },
-  menuItem: {
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.lg,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
-  },
-  menuItemText: {
-    fontSize: 16,
-    color: colors.text,
-  },
-  menuEmpty: {
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.lg,
-    fontSize: 15,
-    color: colors.textMuted,
-  },
+  error: { marginBottom: spacing.md, color: colors.danger, fontSize: 14, lineHeight: 20 },
   buttonStack: {
     gap: spacing.md,
     marginTop: spacing.sm,
@@ -266,6 +222,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
+  disabledButton: { opacity: 0.6 },
   addButtonText: {
     color: colors.onPrimary,
     fontSize: 16,

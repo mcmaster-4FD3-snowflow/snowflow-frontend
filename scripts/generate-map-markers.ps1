@@ -3,9 +3,9 @@ Add-Type -AssemblyName System.Drawing
 $output = Join-Path $PSScriptRoot '..\assets\images\markers'
 [System.IO.Directory]::CreateDirectory($output) | Out-Null
 $variants = @{
-    'job-current' = '#DC2626'
-    'job' = '#6246F5'
-    'job-finished' = '#6B7280'
+    'job-current' = '#6246F5'
+    'job-selected' = '#6246F5'
+    'job-other' = '#374151'
     'depot' = '#047857'
 }
 

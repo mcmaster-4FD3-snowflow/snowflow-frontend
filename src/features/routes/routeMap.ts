@@ -10,12 +10,40 @@ export type RouteLeg = {
 
 type RouteWaypoint = Coordinate & { sequence_order: number; color: string };
 
+export type RouteLegOptions = {
+  throughSequence?: number;
+  onlySequence?: number;
+  includeReturn?: boolean;
+};
+
 /** The API provides one overview path, so leg boundaries are approximated by snapping stops in order. */
-export function getRouteLegs(coordinates: Coordinate[], stops: RouteWaypoint[], selectedSequence?: number): RouteLeg[] {
+export function getRouteLegs(
+  coordinates: Coordinate[],
+  stops: RouteWaypoint[],
+  selectedSequence?: number,
+  options: RouteLegOptions = {}
+): RouteLeg[] {
   if (coordinates.length < 2) {
     return [];
   }
-  const ordered = [...stops].sort((a, b) => a.sequence_order - b.sequence_order);
+  const ordered = stops
+    .filter((stop) => options.throughSequence === undefined || stop.sequence_order <= options.throughSequence)
+    .sort((a, b) => a.sequence_order - b.sequence_order);
+  const groups: RouteWaypoint[][] = [];
+  for (const stop of ordered) {
+    const previousGroup = groups.at(-1);
+    const previous = previousGroup?.at(-1);
+    if (
+      previousGroup &&
+      previous &&
+      Math.abs(previous.latitude - stop.latitude) <= 1e-5 &&
+      Math.abs(previous.longitude - stop.longitude) <= 1e-5
+    ) {
+      previousGroup.push(stop);
+    } else {
+      groups.push([stop]);
+    }
+  }
   const last = coordinates.length - 1;
   let cursor = 0;
   const legs: RouteLeg[] = [];
@@ -31,7 +59,7 @@ export function getRouteLegs(coordinates: Coordinate[], stops: RouteWaypoint[], 
     };
   }
 
-  function addLeg(end: number, label: string, color: string, selected = false) {
+  function addLeg(end: number, label: string, color: string, selected = false, include = true) {
     if (end <= cursor) {
       return;
     }
@@ -40,17 +68,20 @@ export function getRouteLegs(coordinates: Coordinate[], stops: RouteWaypoint[], 
       points.push(coordinates[index]);
     }
     points.push(pointAt(end));
-    legs.push({
-      coordinates: points,
-      label,
-      color,
-      selected,
-      opacity: selectedSequence === undefined || selected ? 1 : 0.45,
-    });
+    if (include) {
+      legs.push({
+        coordinates: points,
+        label,
+        color,
+        selected,
+        opacity: selectedSequence === undefined || selected ? 1 : 0.45,
+      });
+    }
     cursor = end;
   }
 
-  ordered.forEach((stop, stopIndex) => {
+  groups.forEach((group, groupIndex) => {
+    const stop = group[group.length - 1];
     let closest = cursor;
     let bestDistance = Infinity;
     const longitudeScale = Math.cos((stop.latitude * Math.PI) / 180);
@@ -64,7 +95,7 @@ export function getRouteLegs(coordinates: Coordinate[], stops: RouteWaypoint[], 
         lengthSquared === 0
           ? 0
           : ((stop.longitude - start.longitude) * longitudeScale * dx + (stop.latitude - start.latitude) * dy) /
-            lengthSquared;
+          lengthSquared;
       const fraction = Math.max(Math.max(0, cursor - index), Math.min(1, projection));
       const x = (start.longitude + (end.longitude - start.longitude) * fraction - stop.longitude) * longitudeScale;
       const y = start.latitude + dy * fraction - stop.latitude;
@@ -74,11 +105,28 @@ export function getRouteLegs(coordinates: Coordinate[], stops: RouteWaypoint[], 
         closest = index + fraction;
       }
     }
-    const from = stopIndex === 0 ? 'Depot' : `Stop ${ordered[stopIndex - 1].sequence_order}`;
-    addLeg(closest, `${from} to stop ${stop.sequence_order}`, stop.color, stop.sequence_order === selectedSequence);
+    const previousGroup = groups[groupIndex - 1];
+    const from = previousGroup
+      ? previousGroup.length === 1
+        ? `Stop ${previousGroup[0].sequence_order}`
+        : `Stops ${previousGroup.map((item) => item.sequence_order).join(', ')}`
+      : 'Depot';
+    const destination =
+      group.length === 1 ? `stop ${stop.sequence_order}` : `stops ${group.map((item) => item.sequence_order).join(', ')}`;
+    const selectedStop = group.find((item) => item.sequence_order === selectedSequence);
+    const color = selectedStop?.color ?? stop.color;
+    const include = options.onlySequence === undefined || group.some((item) => item.sequence_order === options.onlySequence);
+    addLeg(closest, `${from} to ${destination}`, color, !!selectedStop, include);
   });
-  const from = ordered.length ? `Stop ${ordered[ordered.length - 1].sequence_order}` : 'Route start';
-  addLeg(last, `${from} to depot`, '#047857');
+  const finalGroup = groups.at(-1);
+  const from = finalGroup
+    ? finalGroup.length === 1
+      ? `Stop ${finalGroup[0].sequence_order}`
+      : `Stops ${finalGroup.map((item) => item.sequence_order).join(', ')}`
+    : 'Route start';
+  if (options.includeReturn !== false) {
+    addLeg(last, `${from} to depot`, '#047857');
+  }
   return legs;
 }
 
@@ -86,9 +134,10 @@ export function getRouteLegs(coordinates: Coordinate[], stops: RouteWaypoint[], 
 export function getMapRouteLegs(
   coordinates: Coordinate[],
   stops: RouteWaypoint[],
-  selectedSequence?: number
+  selectedSequence?: number,
+  options?: RouteLegOptions
 ): RouteLeg[] {
-  const legs = getRouteLegs(coordinates, stops, selectedSequence);
+  const legs = getRouteLegs(coordinates, stops, selectedSequence, options);
   return selectedSequence === undefined ? legs : legs.sort((a, b) => Number(a.selected) - Number(b.selected));
 }
 

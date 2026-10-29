@@ -1,14 +1,16 @@
-export const mapMarkerImages: Record<'currentJob' | 'job' | 'finishedJob' | 'depot', number> = {
+type MapMarkerKind = 'currentJob' | 'selectedJob' | 'otherJob' | 'depot';
+
+export const mapMarkerImages: Record<MapMarkerKind, number> = {
   currentJob: require('@/assets/images/markers/job-current.png'),
-  job: require('@/assets/images/markers/job.png'),
-  finishedJob: require('@/assets/images/markers/job-finished.png'),
+  selectedJob: require('@/assets/images/markers/job-selected.png'),
+  otherJob: require('@/assets/images/markers/job-other.png'),
   depot: require('@/assets/images/markers/depot.png'),
 };
 
 export const mapMarkerVectorImages: typeof mapMarkerImages = {
   currentJob: require('@/assets/images/markers/job-current.svg'),
-  job: require('@/assets/images/markers/job.svg'),
-  finishedJob: require('@/assets/images/markers/job-finished.svg'),
+  selectedJob: require('@/assets/images/markers/job-selected.svg'),
+  otherJob: require('@/assets/images/markers/job-other.svg'),
   depot: require('@/assets/images/markers/depot.svg'),
 };
 

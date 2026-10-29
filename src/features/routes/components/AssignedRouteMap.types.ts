@@ -7,4 +7,5 @@ export type AssignedRouteMapProps = {
   stops: ActiveRouteStop[];
   currentStopId: string | null;
   selectedStopId?: string;
+  routeThroughSequence?: number;
 };

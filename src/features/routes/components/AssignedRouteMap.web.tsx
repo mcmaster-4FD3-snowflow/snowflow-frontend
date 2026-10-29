@@ -7,7 +7,7 @@ import { colors, spacing } from '@/theme';
 
 import { getMapRouteLegs, type Coordinate } from '../routeMap';
 import { mapMarkerAnchor, mapMarkerVectorImages, mapMarkerSize } from '../mapMarkers';
-import { getJobMarker, getRouteWaypoints } from '../types';
+import { getRouteWaypoints, getStopMarker } from '../types';
 import type { AssignedRouteMapProps } from './AssignedRouteMap.types';
 
 const leafletStylesheetUrl = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
@@ -49,6 +49,7 @@ export default function AssignedRouteMap({
   stops,
   currentStopId,
   selectedStopId,
+  routeThroughSequence,
 }: AssignedRouteMapProps) {
   const container = useRef<HTMLDivElement>(null);
   const [error, setError] = useState(false);
@@ -79,8 +80,13 @@ export default function AssignedRouteMap({
         tiles.addTo(map);
         for (const leg of getMapRouteLegs(
           coordinates,
-          getRouteWaypoints(stops, currentStopId),
-          selectedStop?.sequence_order
+          getRouteWaypoints(stops, currentStopId, selectedStopId),
+          undefined,
+          {
+            throughSequence: routeThroughSequence,
+            onlySequence: selectedStop?.sequence_order,
+            includeReturn: false,
+          }
         )) {
           const label = document.createElement('span');
           label.textContent = leg.label;
@@ -105,21 +111,19 @@ export default function AssignedRouteMap({
           icon: markerIcon(mapMarkerVectorImages.depot),
           title: 'Route start / depot (not live GPS location)',
           alt: 'Green snowplow pin: route start / depot, not live GPS location',
-          opacity: selectedStop ? 0.45 : 1,
         })
           .bindTooltip(depotLabel)
           .addTo(map);
         for (const stop of stops) {
-          const current = stop.stop_id === currentStopId;
-          const marker = getJobMarker(stop.status, current);
-          const label = document.createElement('span');
+          const current = !selectedStop && stop.stop_id === currentStopId;
           const selected = stop.stop_id === selectedStopId;
+          const marker = getStopMarker(stop, current, selected);
+          const label = document.createElement('span');
           label.textContent = `${selected ? 'Selected job: ' : current ? 'Current job: ' : ''}#${stop.sequence_order} ${stop.address || stop.name}`;
           L.marker(latLng(stop), {
             icon: markerIcon(mapMarkerVectorImages[marker.kind]),
             title: label.textContent,
-            alt: `${selected ? 'Selected job, ' : ''}${marker.label}, stop ${stop.sequence_order}`,
-            opacity: selectedStop && !selected ? 0.45 : 1,
+            alt: `${marker.label}, stop ${stop.sequence_order}`,
             zIndexOffset: selected ? 2000 : current ? 1000 : 0,
           })
             .bindTooltip(label)
@@ -146,7 +150,7 @@ export default function AssignedRouteMap({
       resize?.disconnect();
       map?.remove();
     };
-  }, [coordinates, depot, stops, currentStopId, selectedStopId, selectedStop]);
+  }, [coordinates, depot, stops, currentStopId, selectedStopId, routeThroughSequence, selectedStop]);
 
   return (
     <View style={StyleSheet.absoluteFill}>

@@ -23,7 +23,7 @@ const pendingGets = new Map<string, Promise<unknown>>();
 /** Calls the SnowFlow backend with the signed-in user's Supabase access token. */
 export async function apiGet<T>(path: string, signal?: AbortSignal): Promise<T> {
   if (signal) {
-    return requestGet<T>(path, signal);
+    return authenticatedRequest<T>(path, { method: 'GET', signal });
 
   }
 
@@ -34,7 +34,7 @@ export async function apiGet<T>(path: string, signal?: AbortSignal): Promise<T> 
 
   }
 
-  const request = requestGet<T>(path);
+  const request = authenticatedRequest<T>(path, { method: 'GET' });
   pendingGets.set(path, request);
 
   try {
@@ -48,7 +48,28 @@ export async function apiGet<T>(path: string, signal?: AbortSignal): Promise<T> 
   }
 }
 
-async function requestGet<T>(path: string, signal?: AbortSignal): Promise<T> {
+export function apiPost<T>(path: string, body: unknown): Promise<T> {
+  return authenticatedRequest<T>(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+}
+
+export function apiPatch<T>(path: string, body?: unknown): Promise<T> {
+  return authenticatedRequest<T>(path, {
+    method: 'PATCH',
+    ...(body === undefined
+      ? {}
+      : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+  });
+}
+
+export function apiPatchFormData<T>(path: string, body: FormData): Promise<T> {
+  return authenticatedRequest<T>(path, { method: 'PATCH', body });
+}
+
+async function authenticatedRequest<T>(path: string, init: RequestInit): Promise<T> {
   // getSession() refreshes an expired access token before returning it.
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
@@ -57,11 +78,12 @@ async function requestGet<T>(path: string, signal?: AbortSignal): Promise<T> {
   }
 
   const response = await fetch(`${baseUrl}${path}`, {
+    ...init,
     headers: {
       Accept: 'application/json',
+      ...init.headers,
       Authorization: `Bearer ${token}`,
     },
-    signal,
   });
 
   if (!response.ok) {

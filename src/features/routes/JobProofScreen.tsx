@@ -7,6 +7,7 @@ import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Banner } from '@/components/ui/Banner';
 import { PrimaryButton } from '@/components/ui/PrimaryButton';
+import { ApiError, apiPatchFormData } from '@/lib/api';
 import { colors, radii, spacing } from '@/theme';
 
 import { JobScreenLayout } from './components/JobScreenLayout';
@@ -16,7 +17,7 @@ export default function JobProofScreen() {
   const [photo, setPhoto] = useState<ImagePicker.ImagePickerAsset | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
-  const [uploadNotice, setUploadNotice] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const selectionRequest = useRef(0);
 
   useFocusEffect(
@@ -25,7 +26,6 @@ export default function JobProofScreen() {
         selectionRequest.current++;
         setPhoto(null);
         setError(null);
-        setUploadNotice(false);
         setPicking(false);
       };
     }, [])
@@ -34,7 +34,6 @@ export default function JobProofScreen() {
   async function pickPhoto(source: 'camera' | 'library') {
     const request = ++selectionRequest.current;
     setError(null);
-    setUploadNotice(false);
     setPicking(true);
     try {
       if (source === 'camera' && Platform.OS !== 'web') {
@@ -73,6 +72,34 @@ export default function JobProofScreen() {
     }
   }
 
+  async function completeStop() {
+    if (!photo) return;
+    setError(null);
+    setUploading(true);
+    try {
+      const body = new FormData();
+      if (Platform.OS === 'web' && photo.file) {
+        body.append('photo', photo.file);
+      } else {
+        body.append(
+          'photo',
+          {
+            uri: photo.uri,
+            name: photo.fileName ?? `proof-${stopId}.jpg`,
+            type: photo.mimeType ?? 'image/jpeg',
+          } as unknown as Blob
+        );
+      }
+      await apiPatchFormData(`/driver/stops/${stopId}/done`, body);
+      router.dismissTo('/jobs');
+    } catch (cause) {
+      console.warn('PATCH /driver/stops/{stop_id}/done failed:', cause);
+      setError(cause instanceof ApiError ? cause.message : "Couldn't upload proof. Check your connection and try again.");
+    } finally {
+      setUploading(false);
+    }
+  }
+
   return (
     <JobScreenLayout proof>
       {() => (
@@ -88,7 +115,7 @@ export default function JobProofScreen() {
                   contentFit="contain"
                   accessibilityLabel="Selected cleanup proof photo"
                 />
-                <Text style={styles.caption}>Photo selected. Not uploaded or saved yet.</Text>
+                <Text style={styles.caption}>Photo selected. Uploading it will complete this job.</Text>
               </>
             ) : (
               <Pressable
@@ -126,20 +153,15 @@ export default function JobProofScreen() {
               </Pressable>
             </View>
           </View>
-          <Text style={styles.caption}>
-            Server upload is not available yet. Photos selected here are only a preview and are discarded when you
-            leave. Your job will not be marked completed.
-          </Text>
-          {uploadNotice ? (
-            <Banner
-              tone="error"
-              message="Upload unavailable: no photo has been sent or saved. This job is still unfinished."
-            />
-          ) : null}
           <View style={styles.divider} />
           <View style={styles.actions}>
             <View style={styles.action}>
-              <PrimaryButton label="Upload" disabled={!photo || picking} onPress={() => setUploadNotice(true)} />
+              <PrimaryButton
+                label="Complete job"
+                loading={uploading}
+                disabled={!photo || picking}
+                onPress={() => void completeStop()}
+              />
             </View>
             <Pressable
               onPress={() => router.dismissTo({ pathname: '/jobs/[stopId]', params: { stopId } })}

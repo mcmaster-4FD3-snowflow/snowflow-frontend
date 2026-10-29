@@ -11,16 +11,15 @@ import {
 } from '../src/features/routes/routeMap.ts';
 import {
   getCurrentStop,
-  getJobMarker,
+  getStopMarker,
   getRouteWaypoints,
-  jobMarkerKind,
-  jobMarkerLabels,
+  mapMarkerColors,
 } from '../src/features/routes/types.ts';
 
 const stop = (sequence_order, status) => ({ stop_id: `stop-${sequence_order}`, sequence_order, status });
 
 test('all marker images have correct 1x through 4x resolutions and scalable vector versions', () => {
-  for (const name of ['job-current', 'job', 'job-finished', 'depot']) {
+  for (const name of ['job-current', 'job-selected', 'job-other', 'depot']) {
     for (let scale = 1; scale <= 4; scale++) {
       const suffix = scale === 1 ? '' : `@${scale}x`;
       const image = readFileSync(new URL(`../assets/images/markers/${name}${suffix}.png`, import.meta.url));
@@ -32,34 +31,58 @@ test('all marker images have correct 1x through 4x resolutions and scalable vect
     assert.match(svg, /viewBox="0 0 40 52"/);
     assert.match(svg, /<path/);
     if (name === 'job-current') {
-      assert.match(svg, /#DC2626/);
+      assert.match(svg, /#6246F5/);
+    }
+    if (name === 'job-selected') {
+      assert.match(svg, /#6246F5/);
+    }
+    if (name === 'job-other') {
+      assert.match(svg, /#374151/);
     }
   }
 });
 
-test('maps every job status to its requested marker and accessible color label', () => {
-  assert.equal(jobMarkerKind.EN_ROUTE, 'currentJob');
-  assert.equal(jobMarkerKind.PENDING, 'job');
-  assert.equal(jobMarkerKind.CLEARED, 'finishedJob');
-  assert.equal(jobMarkerKind.SKIPPED, 'finishedJob');
-  assert.match(jobMarkerLabels.EN_ROUTE, /red/);
-  assert.match(jobMarkerLabels.PENDING, /purple/);
-  assert.match(jobMarkerLabels.CLEARED, /gray/);
-  assert.match(jobMarkerLabels.SKIPPED, /gray/);
+test('current and selected jobs are purple while all other jobs are dark gray', () => {
+  assert.equal(mapMarkerColors.currentJob, '#6246F5');
+  assert.equal(mapMarkerColors.selectedJob, '#6246F5');
+  assert.equal(mapMarkerColors.otherJob, '#374151');
+  assert.equal(getStopMarker(stop(2, 'PENDING'), false).kind, 'otherJob');
+  assert.equal(getStopMarker(stop(2, 'PENDING'), false).color, mapMarkerColors.otherJob);
+  assert.equal(getStopMarker(stop(2, 'PENDING'), false, true).color, mapMarkerColors.selectedJob);
+  assert.equal(getStopMarker(stop(2, 'IN_PROGRESS'), true).color, mapMarkerColors.currentJob);
+  assert.equal(getStopMarker(stop(2, 'IN_PROGRESS'), false).color, mapMarkerColors.otherJob);
+  assert.equal(getStopMarker(stop(2, 'CLEARED'), false).color, mapMarkerColors.otherJob);
+  assert.equal(getStopMarker(stop(2, 'SKIPPED'), false).color, mapMarkerColors.otherJob);
 });
 
-test('pending jobs are not current and keep purple markers even with a stale current-job ID', () => {
+test('all route markers remain visible with stable marker colors across statuses', () => {
+  const stops = ['CLEARED', 'PENDING', 'PENDING', 'PENDING', 'IN_PROGRESS'].map((status, index) => ({
+    ...stop(index + 1, status),
+    latitude: 0,
+    longitude: index + 1,
+  }));
+  const waypoints = getRouteWaypoints(stops, 'stop-5');
+  assert.equal(waypoints.length, stops.length);
+  assert.deepEqual(waypoints.slice(0, 4).map((waypoint) => waypoint.color), Array(4).fill(mapMarkerColors.otherJob));
+  assert.equal(waypoints[4].color, mapMarkerColors.currentJob);
+  assert.equal(getStopMarker(stops[1], false, true).color, mapMarkerColors.selectedJob);
+  assert.equal(getRouteWaypoints(stops, 'stop-5', 'stop-2')[1].color, mapMarkerColors.selectedJob);
+  const coordinates = Array.from({ length: 7 }, (_, longitude) => ({ latitude: 0, longitude }));
+  const selectedLeg = getRouteLegs(coordinates, getRouteWaypoints(stops, 'stop-5', 'stop-2'), 2).find(
+    (leg) => leg.selected
+  );
+  assert.equal(selectedLeg?.color, mapMarkerColors.selectedJob);
+});
+
+test('pending jobs do not become current without an active stop', () => {
   const current = getCurrentStop([stop(1, 'CLEARED'), stop(2, 'PENDING')]);
   assert.equal(current, null);
-  assert.equal(getJobMarker('PENDING', true).kind, 'job');
-  assert.match(getJobMarker('PENDING', true).label, /purple/);
-  assert.equal(getJobMarker('PENDING', false).kind, 'job');
-  assert.equal(getJobMarker('EN_ROUTE', false).kind, 'currentJob');
+  assert.equal(getStopMarker(stop(2, 'PENDING'), false).kind, 'otherJob');
 });
 
-test('finished and skipped jobs stay gray even with a stale current-job ID', () => {
-  assert.equal(getJobMarker('CLEARED', true).kind, 'finishedJob');
-  assert.equal(getJobMarker('SKIPPED', true).kind, 'finishedJob');
+test('finished and skipped jobs use the dark-gray other-job marker', () => {
+  assert.equal(getStopMarker(stop(2, 'CLEARED'), false).kind, 'otherJob');
+  assert.equal(getStopMarker(stop(2, 'SKIPPED'), false).kind, 'otherJob');
 });
 
 test('selects the in-progress job before earlier pending jobs without mutating stops', () => {
@@ -69,6 +92,12 @@ test('selects the in-progress job before earlier pending jobs without mutating s
     stops.map((item) => item.sequence_order),
     [4, 1, 3]
   );
+});
+
+test('recognizes the backend IN_PROGRESS status as the current stop', () => {
+  const stops = [stop(1, 'PENDING'), stop(2, 'IN_PROGRESS')];
+  assert.equal(getCurrentStop(stops)?.stop_id, 'stop-2');
+  assert.equal(getStopMarker(stops[1], true).kind, 'currentJob');
 });
 
 test('does not fall back to a pending stop when no job is EN_ROUTE', () => {
@@ -154,6 +183,38 @@ test('splits route geometry between ordered stops with matching destination colo
   );
 });
 
+test('clips route geometry through a target stop without drawing later stops or the return leg', () => {
+  const coordinates = [0, 1, 2, 3].map((longitude) => ({ latitude: 0, longitude }));
+  const stops = [1, 2, 3].map((sequence_order) => ({
+    ...coordinates[sequence_order],
+    sequence_order,
+    color: sequence_order === 2 ? '#6246F5' : '#374151',
+  }));
+
+  const legs = getRouteLegs(coordinates, stops, undefined, { throughSequence: 2, includeReturn: false });
+
+  assert.deepEqual(legs.map((leg) => leg.label), ['Depot to stop 1', 'Stop 1 to stop 2']);
+  assert.deepEqual(legs.map((leg) => leg.color), ['#374151', '#6246F5']);
+});
+
+test('job detail displays only the selected destination leg, not the current-job leg', () => {
+  const coordinates = [0, 1, 2, 3, 4].map((longitude) => ({ latitude: 0, longitude }));
+  const stops = [1, 2, 3, 4].map((sequence_order) => ({
+    ...coordinates[sequence_order],
+    sequence_order,
+    color: sequence_order === 2 || sequence_order === 3 ? '#6246F5' : '#374151',
+  }));
+
+  const legs = getRouteLegs(coordinates, stops, undefined, {
+    throughSequence: 3,
+    onlySequence: 3,
+    includeReturn: false,
+  });
+
+  assert.deepEqual(legs.map((leg) => leg.label), ['Stop 2 to stop 3']);
+  assert.deepEqual(legs.map((leg) => leg.color), ['#6246F5']);
+});
+
 test('projects stops onto sparse path segments without creating gaps or changing the road path', () => {
   const legs = getRouteLegs(
     [
@@ -183,6 +244,22 @@ test('keeps boundaries monotonic with colocated stops and preserves the full pat
   assert.deepEqual(legs[0].coordinates.at(-1), legs[1].coordinates[0]);
 });
 
+test('keeps a destination leg when adjacent stops project to the same route position', () => {
+  const points = [0, 1, 2, 3, 4].map((longitude) => ({ latitude: 0, longitude }));
+  const legs = getRouteLegs(points, [
+    { ...points[1], sequence_order: 1, color: '#6B7280' },
+    { ...points[1], sequence_order: 2, color: '#DC2626' },
+    { ...points[3], sequence_order: 3, color: '#CC79A7' },
+  ]);
+
+  assert.deepEqual(legs.map((leg) => leg.label), [
+    'Depot to stops 1, 2',
+    'Stops 1, 2 to stop 3',
+    'Stop 3 to depot',
+  ]);
+  assert.equal(legs[0].color, '#DC2626');
+});
+
 test('handles empty, single-point, stop-free, and repeated-point route geometry', () => {
   assert.deepEqual(getRouteLegs([], []), []);
   assert.deepEqual(getRouteLegs([{ latitude: 0, longitude: 0 }], []), []);
@@ -195,7 +272,7 @@ test('handles empty, single-point, stop-free, and repeated-point route geometry'
   assert.equal(getRouteLegs(points, [{ latitude: 0, longitude: 0, sequence_order: 1, color: '#DC2626' }]).length, 1);
 });
 
-test('route legs and job markers share backend status colors without promoting pending jobs', () => {
+test('route legs share marker colors while current jobs use app purple', () => {
   const stops = ['CLEARED', 'SKIPPED', 'PENDING', 'PENDING', 'EN_ROUTE'].map((status, index) => ({
     ...stop(index + 1, status),
     latitude: 0,
@@ -207,13 +284,13 @@ test('route legs and job markers share backend status colors without promoting p
     const legs = getRouteLegs(coordinates, waypoints);
     assert.deepEqual(
       legs.slice(0, 5).map((leg) => leg.color),
-      stops.map((item) => getJobMarker(item.status, item.stop_id === currentId).color)
+      waypoints.map((item) => item.color)
     );
-    assert.equal(legs[2].color, '#6246F5');
-    assert.equal(legs[3].color, '#6246F5');
-    assert.equal(legs[4].color, '#DC2626');
-    assert.equal(legs[0].color, '#6B7280');
-    assert.equal(legs[1].color, '#6B7280');
+    assert.equal(legs[2].color, currentId === 'stop-3' ? mapMarkerColors.currentJob : mapMarkerColors.otherJob);
+    assert.equal(legs[3].color, mapMarkerColors.otherJob);
+    assert.equal(legs[4].color, currentId === 'stop-5' ? mapMarkerColors.currentJob : mapMarkerColors.otherJob);
+    assert.equal(legs[0].color, mapMarkerColors.otherJob);
+    assert.equal(legs[1].color, mapMarkerColors.otherJob);
     assert.equal(legs[5].color, '#047857');
   }
   assert.equal('color' in stops[0], false);
@@ -222,7 +299,7 @@ test('route legs and job markers share backend status colors without promoting p
 test('highlights only the incoming selected job leg and preserves the full assigned path', () => {
   const points = [0, 1, 2, 3, 4].map((longitude) => ({ latitude: 0, longitude }));
   const stops = [
-    { ...points[3], sequence_order: 7, color: '#DC2626' },
+    { ...points[3], sequence_order: 7, color: '#6246F5' },
     { ...points[1], sequence_order: 2, color: '#6246F5' },
   ];
   const normal = getRouteLegs(points, stops);
@@ -233,23 +310,28 @@ test('highlights only the incoming selected job leg and preserves the full assig
   assert.deepEqual(selected.map((leg) => leg.selected), [false, true, false]);
   assert.ok(normal.every((leg) => leg.opacity === 1 && !leg.selected));
   assert.equal(selected[1].label, 'Stop 2 to stop 7');
-  assert.deepEqual(getRouteLegs(points, stops, 2).map((leg) => leg.color), ['#6246F5', '#DC2626', '#047857']);
+  assert.deepEqual(getRouteLegs(points, stops, 2).map((leg) => leg.color), ['#6246F5', '#6246F5', '#047857']);
   assert.deepEqual(getRouteLegs(points, stops, 2).map((leg) => leg.opacity), [1, 0.45, 0.45]);
-  assert.deepEqual(stops.map((stop) => stop.color), ['#DC2626', '#6246F5']);
+  assert.deepEqual(stops.map((stop) => stop.color), ['#6246F5', '#6246F5']);
 });
 
-test('selected highlighting handles missing geometry and colocated stops without inventing a route', () => {
+test('selected highlighting handles missing geometry and co-located stops', () => {
   const points = [0, 1, 2].map((longitude) => ({ latitude: 0, longitude }));
   const stops = [
-    { ...points[1], sequence_order: 1, color: '#DC2626' },
+    { ...points[1], sequence_order: 1, color: '#6246F5' },
     { ...points[1], sequence_order: 2, color: '#6246F5' },
   ];
   assert.deepEqual(getRouteLegs([], stops, 2), []);
   assert.deepEqual(getRouteLegs([points[0]], stops, 2), []);
   const legs = getRouteLegs(points, stops, 2);
-  assert.ok(legs.every((leg) => leg.opacity === 0.45 && !leg.selected));
+  assert.equal(legs.length, 2);
+  assert.equal(legs[0].label, 'Depot to stops 1, 2');
+  assert.equal(legs[0].selected, true);
+  assert.equal(legs[0].opacity, 1);
+  assert.equal(legs[1].selected, false);
+  assert.equal(legs[1].opacity, 0.45);
   assert.deepEqual(legs[0].coordinates[0], points[0]);
-  assert.deepEqual(legs.at(-1).coordinates.at(-1), points.at(-1));
+  assert.deepEqual(legs[1].coordinates.at(-1), points.at(-1));
 });
 
 test('paints the selected leg above overlapping return geometry without changing overview order', () => {
@@ -262,14 +344,15 @@ test('paints the selected leg above overlapping return geometry without changing
   assert.deepEqual(selected.at(-1).coordinates, points.slice(0, 3));
 });
 
-test('selection uses job identity rather than color when multiple pending legs share purple', () => {
+test('selection uses job identity when multiple jobs share dark gray', () => {
   const points = [0, 1, 2, 3].map((longitude) => ({ latitude: 0, longitude }));
-  const stops = [1, 2].map((sequence_order) => ({
-    ...points[sequence_order], sequence_order, color: '#6246F5',
-  }));
+  const stops = [
+    { ...points[1], sequence_order: 1, color: mapMarkerColors.otherJob },
+    { ...points[2], sequence_order: 9, color: mapMarkerColors.otherJob },
+  ];
   const legs = getMapRouteLegs(points, stops, 1);
   assert.equal(legs.at(-1).label, 'Depot to stop 1');
   assert.equal(legs.at(-1).opacity, 1);
   assert.ok(legs.slice(0, -1).every((leg) => leg.opacity === 0.45 && !leg.selected));
-  assert.equal(legs[0].color, '#6246F5');
+  assert.equal(legs[0].color, mapMarkerColors.otherJob);
 });

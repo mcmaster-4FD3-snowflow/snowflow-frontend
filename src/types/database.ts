@@ -38,14 +38,40 @@ export function fullName(profile: Profile): string | null {
 
 export type JobStatus = 'PENDING' | 'DISPATCHED' | 'COMPLETED' | 'CANCELLED';
 
+export type Location = {
+  id: string;
+  customer_id: string;
+  manager_id: string | null;
+  name: string;
+  address: string;
+  latitude: number;
+  longitude: number;
+  priority: number;
+  created_at: string;
+};
+
+export type Customer = {
+  id: string;
+  manager_id: string | null;
+  company_name: string;
+  contact_name: string | null;
+  email: string | null;
+  phone: string;
+  created_at: string;
+};
+
 export type Job = {
   id: string;
   location_id: string;
   status: JobStatus;
-  triggered_by: string;
+  triggered_by: 'SNOWFALL_THRESHOLD' | 'MANUAL';
   trigger_depth_cm: number | null;
   created_at: string;
 };
+
+export type JobWithLocation = Job & { location: Location };
+
+export type AssignedJob = JobWithLocation & { route_id: string | null; driver_id: string | null };
 
 export function isJobCompleted(status: JobStatus): boolean {
   return status === 'COMPLETED';

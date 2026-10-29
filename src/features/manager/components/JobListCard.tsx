@@ -1,5 +1,5 @@
 import { colors, radii, shadows, spacing } from '@/theme';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 type JobListCardProps = {
   number: number;
@@ -23,14 +23,6 @@ export function JobListCard({ number, title, subtitle }: JobListCardProps) {
             {subtitle}
           </Text>
         </View>
-      </View>
-      <View style={styles.actions}>
-        <Pressable accessibilityRole="button" style={styles.reassignButton}>
-          <Text style={styles.reassignText}>Re-assign driver</Text>
-        </Pressable>
-        <Pressable accessibilityRole="button" style={styles.cancelButton}>
-          <Text style={styles.cancelText}>Cancel</Text>
-        </Pressable>
       </View>
     </View>
   );
@@ -76,39 +68,5 @@ const styles = StyleSheet.create({
   subtitle: {
     fontSize: 14,
     color: colors.textMuted,
-  },
-  actions: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-  },
-  reassignButton: {
-    flex: 1.4,
-    minHeight: 40,
-    borderRadius: radii.lg,
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: spacing.md,
-  },
-  reassignText: {
-    color: colors.onPrimary,
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  cancelButton: {
-    flex: 1,
-    minHeight: 40,
-    borderRadius: radii.lg,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: spacing.md,
-  },
-  cancelText: {
-    color: colors.text,
-    fontSize: 14,
-    fontWeight: '700',
   },
 });

@@ -7,36 +7,36 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AddJobModal } from '@/features/manager/components/AddJobModal';
 import { JobListCard } from '@/features/manager/components/JobListCard';
 import { jobCounts, jobListFilter, useJobs, type JobListFilter } from '@/features/manager/useJobs';
-import type { Job } from '@/types/database';
+import type { JobWithLocation } from '@/types/database';
 
 type NumberedJob = {
-  job: Job;
+  job: JobWithLocation;
   number: number;
 
 };
 
-function compareJobs(a: Job, b: Job): number {
+function compareJobs(a: JobWithLocation, b: JobWithLocation): number {
   return b.created_at.localeCompare(a.created_at);
 
 }
 
-function jobTitle(_job: Job): string {
-  return 'Address unavailable';
+function jobTitle(job: JobWithLocation): string {
+  return job.location.name || job.location.address || 'Address unavailable';
 
 }
 
-function jobSubtitle(_job: Job): string {
-  return 'Client unavailable';
+function jobSubtitle(job: JobWithLocation): string {
+  return `${job.location.address} · ${job.status}`;
 
 }
 
-function matchesQuery(job: Job, query: string): boolean {
+function matchesQuery(job: JobWithLocation, query: string): boolean {
   const needle = query.trim().toLowerCase();
   if (!needle) {
     return true;
 
   }
-  return `${job.location_id} ${job.status}`.toLowerCase().includes(needle);
+  return `${job.location.name} ${job.location.address} ${job.location_id} ${job.status}`.toLowerCase().includes(needle);
 
 }
 
@@ -138,7 +138,7 @@ export default function JobsListScreen() {
         />
       ) : null}
 
-      <AddJobModal visible={isAddJobOpen} onClose={() => setIsAddJobOpen(false)} />
+      <AddJobModal visible={isAddJobOpen} onClose={() => setIsAddJobOpen(false)} onCreated={() => void retry()} />
     </View>
   );
 }

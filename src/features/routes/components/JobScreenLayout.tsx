@@ -14,10 +14,10 @@ export function JobScreenLayout({
   children,
 }: {
   proof?: boolean;
-  children: (route: ActiveRoute, stop: ActiveRouteStop) => ReactNode;
+  children: (route: ActiveRoute, stop: ActiveRouteStop, refresh: () => Promise<void>) => ReactNode;
 }) {
   const { stopId } = useLocalSearchParams<{ stopId: string }>();
-  const { state, retry } = useActiveRoute();
+  const { state, retry, refresh } = useActiveRoute();
   const stop = state.status === 'success' ? state.route?.stops.find((item) => item.stop_id === stopId) : undefined;
   const back = () => {
     if (proof && stop) {
@@ -48,7 +48,7 @@ export function JobScreenLayout({
                   <Text style={styles.sequenceText}>#{stop.sequence_order}</Text>
                 </View>
                 <Text style={styles.address}>{stop.address || stop.name || 'Address unavailable'}</Text>
-                {!proof && !isStopDone(stop.status) ? (
+                {!proof && stop.status === 'IN_PROGRESS' ? (
                   <Pressable
                     onPress={() => router.push({ pathname: '/jobs/[stopId]/proof', params: { stopId: stop.stop_id } })}
                     accessibilityRole="button"
@@ -59,10 +59,17 @@ export function JobScreenLayout({
                   </Pressable>
                 ) : null}
               </View>
-              {proof && isStopDone(stop.status) ? (
-                <EmptyState title="Job already finished" body="This job no longer accepts cleanup proof." />
+              {proof && stop.status !== 'IN_PROGRESS' ? (
+                <EmptyState
+                  title={isStopDone(stop.status) ? 'Job already finished' : 'Start this job first'}
+                  body={
+                    isStopDone(stop.status)
+                      ? 'This job no longer accepts cleanup proof.'
+                      : 'Return to job details and start this stop before uploading completion proof.'
+                  }
+                />
               ) : (
-                children(route, stop)
+                children(route, stop, refresh)
               )}
             </>
           ) : (

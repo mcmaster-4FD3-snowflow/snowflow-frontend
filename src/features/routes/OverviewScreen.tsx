@@ -50,7 +50,7 @@ export default function OverviewScreen() {
                   </Pressable>
 
                   <View style={styles.report}>
-                    <ReportIssueButton />
+                    <ReportIssueButton jobId={currentStop.job_id} />
                   </View>
                 </>
               ) : (

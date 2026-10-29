@@ -4,7 +4,7 @@ import MapView, { Marker, Polyline, type MapMarkerProps } from 'react-native-map
 
 import { mapMarkerAnchor, mapMarkerImages, mapMarkerSize } from '../mapMarkers';
 import { getMapRouteLegs } from '../routeMap';
-import { getJobMarker, getRouteWaypoints } from '../types';
+import { getRouteWaypoints, getStopMarker } from '../types';
 import type { AssignedRouteMapProps } from './AssignedRouteMap.types';
 
 function MapImageMarker({ image, ...props }: Omit<MapMarkerProps, 'image' | 'children'> & { image: number }) {
@@ -39,6 +39,7 @@ export default function AssignedRouteMap({
   stops,
   currentStopId,
   selectedStopId,
+  routeThroughSequence,
 }: AssignedRouteMapProps) {
   const map = useRef<MapView>(null);
   const [ready, setReady] = useState(false);
@@ -75,7 +76,16 @@ export default function AssignedRouteMap({
           : 'Assigned route map with depot and job locations'
       }
     >
-      {getMapRouteLegs(coordinates, getRouteWaypoints(stops, currentStopId), selectedStop?.sequence_order).map(
+      {getMapRouteLegs(
+        coordinates,
+        getRouteWaypoints(stops, currentStopId, selectedStopId),
+        undefined,
+        {
+          throughSequence: routeThroughSequence,
+          onlySequence: selectedStop?.sequence_order,
+          includeReturn: false,
+        }
+      ).map(
         (leg, index) => (
           <Polyline
             key={index}
@@ -91,19 +101,22 @@ export default function AssignedRouteMap({
         title="Route start / depot"
         description="Green snowplow marks the route start, not live GPS location."
         image={mapMarkerImages.depot}
-        opacity={selectedStop ? 0.45 : 1}
       />
-      {stops.map((stop) => (
-        <MapImageMarker
-          key={stop.stop_id}
-          coordinate={stop}
-          title={`${stop.stop_id === selectedStopId ? 'Selected job: ' : ''}#${stop.sequence_order} ${stop.address || stop.name}`}
-          description={`${getJobMarker(stop.status, stop.stop_id === currentStopId).label}: ${stop.name}`}
-          image={mapMarkerImages[getJobMarker(stop.status, stop.stop_id === currentStopId).kind]}
-          opacity={selectedStop && stop.stop_id !== selectedStopId ? 0.45 : 1}
-          zIndex={stop.stop_id === selectedStopId ? 2 : stop.stop_id === currentStopId ? 1 : 0}
-        />
-      ))}
+      {stops.map((stop) => {
+        const selected = stop.stop_id === selectedStopId;
+        const current = !selectedStop && stop.stop_id === currentStopId;
+        const marker = getStopMarker(stop, current, selected);
+        return (
+          <MapImageMarker
+            key={stop.stop_id}
+            coordinate={stop}
+            title={`${selected ? 'Selected job: ' : ''}#${stop.sequence_order} ${stop.address || stop.name}`}
+            description={`${marker.label}: ${stop.name}`}
+            image={mapMarkerImages[marker.kind]}
+            zIndex={selected ? 2 : current ? 1 : 0}
+          />
+        );
+      })}
     </MapView>
   );
 }

@@ -4,13 +4,19 @@ import { StyleSheet, Text, View } from 'react-native';
 import { colors, radii, spacing } from '@/theme';
 
 import { decodeRoutePolyline, formatRouteDuration, getRouteLegs, isValidCoordinate } from '../routeMap';
-import { getCurrentStop, getRouteWaypoints, type ActiveRoute } from '../types';
+import { getCurrentStop, getRouteWaypoints, isStopDone, type ActiveRoute } from '../types';
 import AssignedRouteMap from './AssignedRouteMap';
 import { EmptyState } from './RouteScreenLayout';
 
 export function RouteMap({ route, selectedStopId }: { route: ActiveRoute; selectedStopId?: string }) {
   const currentStopId = getCurrentStop(route.stops)?.stop_id ?? null;
+  const currentStop = route.stops.find((stop) => stop.stop_id === currentStopId);
   const selectedStop = route.stops.find((stop) => stop.stop_id === selectedStopId);
+  const nextStop = [...route.stops]
+    .filter((stop) => !isStopDone(stop.status))
+    .sort((a, b) => a.sequence_order - b.sequence_order)[0];
+  const routeTarget = selectedStop ?? currentStop ?? nextStop;
+  const routeThroughSequence = routeTarget?.sequence_order ?? 0;
   const geometry = useMemo(() => {
     try {
       const coordinates = decodeRoutePolyline(route.overview_polyline);
@@ -31,10 +37,14 @@ export function RouteMap({ route, selectedStopId }: { route: ActiveRoute; select
 
   const legs = getRouteLegs(
     geometry.coordinates,
-    getRouteWaypoints(route.stops, currentStopId),
-    selectedStop?.sequence_order
+    getRouteWaypoints(route.stops, currentStopId, selectedStopId),
+    undefined,
+    {
+      throughSequence: routeThroughSequence,
+      onlySequence: selectedStop?.sequence_order,
+      includeReturn: false,
+    }
   );
-  const hasHighlightedLeg = legs.some((leg) => leg.selected);
 
   return (
     <>
@@ -46,6 +56,7 @@ export function RouteMap({ route, selectedStopId }: { route: ActiveRoute; select
           stops={route.stops}
           currentStopId={currentStopId}
           selectedStopId={selectedStopId}
+          routeThroughSequence={routeThroughSequence}
         />
       </View>
       <View style={styles.mapCaption}>
@@ -58,15 +69,14 @@ export function RouteMap({ route, selectedStopId }: { route: ActiveRoute; select
       </View>
       {selectedStop ? (
         <Text style={styles.notice}>
-          {hasHighlightedLeg
-            ? `The assigned leg and pin for job #${selectedStop.sequence_order} are fully opaque; other legs and pins are faded. Colors match Overview. This is not a live route from your current location.`
-            : 'A separate incoming leg could not be identified for this job in the supplied route geometry.'}
+          The route ends at selected job #{selectedStop.sequence_order}; all jobs and the depot remain visible.
         </Text>
       ) : null}
       {geometry.coordinates.length > 1 ? (
         <Text style={styles.notice}>Route leg color boundaries are approximate.</Text>
       ) : null}
-      <Text style={styles.notice}>Job pins: red current / active, purple other pending, gray finished / skipped.</Text>
+      <Text style={styles.notice}>Current and selected jobs are purple; all other jobs are dark gray. The depot stays green.</Text>
+      <Text style={styles.notice}>Overview shows the route through the current job. Job details show the route through the selected job.</Text>
       <Text style={styles.notice}>Green snowplow: depot / route start, not live GPS location.</Text>
       {geometry.coordinates.length < 2 ? (
         <Text style={styles.notice}>

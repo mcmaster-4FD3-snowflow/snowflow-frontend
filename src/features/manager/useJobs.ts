@@ -1,5 +1,5 @@
 import { ApiError, apiGet } from '@/lib/api';
-import type { Job, JobStatus } from '@/types/database';
+import type { AssignedJob, Job, JobStatus, JobWithLocation } from '@/types/database';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 
@@ -44,7 +44,7 @@ export function jobCounts(jobs: Job[]) {
 }
 
 export type JobsState =
-  { status: 'loading' } | { status: 'success'; jobs: Job[] } | { status: 'error'; message: string };
+  { status: 'loading' } | { status: 'success'; jobs: JobWithLocation[] } | { status: 'error'; message: string };
 
 function describeError(error: unknown): string {
   if (error instanceof ApiError) {
@@ -67,7 +67,12 @@ export function useJobs() {
     const requestId = ++latestRequest.current;
 
     try {
-      const jobs = await apiGet<Job[]>('/manager/jobs');
+      const [assigned, unassigned, completed] = await Promise.all([
+        apiGet<AssignedJob[]>('/manager/jobs/assigned'),
+        apiGet<JobWithLocation[]>('/manager/jobs/unassigned'),
+        apiGet<JobWithLocation[]>('/manager/jobs/completed'),
+      ]);
+      const jobs = [...assigned, ...unassigned, ...completed];
 
       if (requestId !== latestRequest.current) {
         return;
@@ -79,7 +84,7 @@ export function useJobs() {
         return;
 
       }
-      console.warn('GET /jobs failed:', error);
+      console.warn('GET /manager/jobs status lists failed:', error);
       setState({ status: 'error', message: describeError(error) });
     }
   }, []);

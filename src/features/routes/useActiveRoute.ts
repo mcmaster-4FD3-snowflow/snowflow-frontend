@@ -41,7 +41,7 @@ export function useActiveRoute() {
       if (error instanceof ApiError && error.status === 404) {
         setState({ status: 'success', route: null });
       } else {
-        console.warn('GET /routes/active failed:', error);
+        console.warn('GET /driver/route failed:', error);
         setState({ status: 'error', message: describeError(error) });
       }
     } finally {
@@ -60,7 +60,7 @@ export function useActiveRoute() {
 
   const refresh = useCallback(() => {
     setIsRefreshing(true);
-    void load();
+    return load();
   }, [load]);
 
   const retry = useCallback(() => {

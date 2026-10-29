@@ -7,6 +7,7 @@ import type { ActiveRouteStop } from '../types';
 const STATUS_LABEL: Record<ActiveRouteStop['status'], string> = {
   PENDING: 'Pending',
   EN_ROUTE: 'In Progress',
+  IN_PROGRESS: 'In Progress',
   CLEARED: 'Cleared',
   SKIPPED: 'Skipped',
 };

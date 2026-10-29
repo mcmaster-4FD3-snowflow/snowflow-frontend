@@ -1,40 +1,38 @@
 // Mirrors app/schemas/route.py and app/schemas/route_stop.py in the backend.
 
-export type StopStatus = 'PENDING' | 'EN_ROUTE' | 'CLEARED' | 'SKIPPED';
-
-export const jobMarkerKind = {
-  PENDING: 'job',
-  EN_ROUTE: 'currentJob',
-  CLEARED: 'finishedJob',
-  SKIPPED: 'finishedJob',
-} as const satisfies Record<StopStatus, string>;
-
-export const jobMarkerLabels: Record<StopStatus, string> = {
-  PENDING: 'Pending job: purple snowflake pin',
-  EN_ROUTE: 'Active job: red snowflake pin',
-  CLEARED: 'Finished job: gray snowflake pin',
-  SKIPPED: 'Skipped job: gray snowflake pin',
-};
+export type StopStatus = 'PENDING' | 'EN_ROUTE' | 'IN_PROGRESS' | 'CLEARED' | 'SKIPPED';
 
 export const mapMarkerColors = {
-  currentJob: '#DC2626',
-  job: '#6246F5',
-  finishedJob: '#6B7280',
+  currentJob: '#6246F5',
+  selectedJob: '#6246F5',
+  otherJob: '#374151',
   depot: '#047857',
 } as const;
 
-export function getJobMarker(status: StopStatus, isCurrent: boolean) {
-  const kind = jobMarkerKind[status];
-  if (isCurrent && status === 'EN_ROUTE') {
-    return { kind, color: mapMarkerColors[kind], label: 'Current / active job: red snowflake pin' };
+export function getStopMarker(stop: ActiveRouteStop, isCurrent: boolean, isSelected = false) {
+  if (isSelected) {
+    return { kind: 'selectedJob' as const, color: mapMarkerColors.selectedJob, label: 'Selected job: purple snowflake pin' };
   }
-  return { kind, color: mapMarkerColors[kind], label: jobMarkerLabels[status] };
+  if (isCurrent) {
+    return { kind: 'currentJob' as const, color: mapMarkerColors.currentJob, label: 'Current job: purple snowflake pin' };
+  }
+  const state =
+    stop.status === 'CLEARED' ? 'Finished job' : stop.status === 'SKIPPED' ? 'Skipped job' : 'Other job';
+  return {
+    kind: 'otherJob' as const,
+    color: mapMarkerColors.otherJob,
+    label: `${state}: dark gray snowflake pin`,
+  };
 }
 
-export function getRouteWaypoints(stops: ActiveRouteStop[], currentStopId: string | null) {
+export function getRouteWaypoints(
+  stops: ActiveRouteStop[],
+  currentStopId: string | null,
+  selectedStopId?: string
+) {
   return stops.map((stop) => ({
     ...stop,
-    color: getJobMarker(stop.status, stop.stop_id === currentStopId).color,
+    color: getStopMarker(stop, stop.stop_id === currentStopId, stop.stop_id === selectedStopId).color,
   }));
 }
 
@@ -50,7 +48,7 @@ export type ActiveRouteStop = {
   priority: number;
   photo_url: string | null;
   /** ISO 8601 timestamp; null until the stop is cleared. */
-  completed_at: string | null;
+  completed_at?: string | null;
 };
 
 export type ActiveRoute = {
@@ -67,7 +65,7 @@ export function isStopDone(status: StopStatus): boolean {
 }
 
 export function getCurrentStop(stops: ActiveRouteStop[]): ActiveRouteStop | null {
-  const active = stops.filter((stop) => stop.status === 'EN_ROUTE');
+  const active = stops.filter((stop) => stop.status === 'EN_ROUTE' || stop.status === 'IN_PROGRESS');
   active.sort((a, b) => a.sequence_order - b.sequence_order);
   return active[0] ?? null;
 }

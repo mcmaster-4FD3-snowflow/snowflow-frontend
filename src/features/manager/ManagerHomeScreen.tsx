@@ -5,7 +5,6 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PrimaryButton } from '@/components/ui/PrimaryButton';
-import { AddDriverModal } from '@/features/manager/components/AddDriverModal';
 import { AddJobModal } from '@/features/manager/components/AddJobModal';
 import { IssueCard } from '@/features/manager/components/IssueCard';
 import { StatCard } from '@/features/manager/components/StatCard';
@@ -51,13 +50,12 @@ function JobsDoneDisplay(state: JobsState): { value: string; progress: number } 
 
 export default function ManagerHomeScreen() {
   const insets = useSafeAreaInsets();
-  const { state: jobsDoneState } = useJobs();
+  const { state: jobsDoneState, retry: refreshJobs } = useJobs();
   const jobsDone = JobsDoneDisplay(jobsDoneState);
   const { state: activeDriversState } = useDrivers();
   const activeDrivers = ActiveDriversDisplay(activeDriversState);
   const [issues, setIssues] = useState<LiveIssue[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [isAddDriverOpen, setIsAddDriverOpen] = useState(false);
   const [isAddJobOpen, setIsAddJobOpen] = useState(false);
 
   useEffect(() => {
@@ -159,13 +157,11 @@ export default function ManagerHomeScreen() {
         </View>
 
         <View style={styles.actionButtonsContainer}>
-          <PrimaryButton label="Add new driver" onPress={() => setIsAddDriverOpen(true)} />
           <PrimaryButton label="Add new job" onPress={() => setIsAddJobOpen(true)} />
         </View>
       </View>
 
-      <AddDriverModal visible={isAddDriverOpen} onClose={() => setIsAddDriverOpen(false)} />
-      <AddJobModal visible={isAddJobOpen} onClose={() => setIsAddJobOpen(false)} />
+      <AddJobModal visible={isAddJobOpen} onClose={() => setIsAddJobOpen(false)} onCreated={() => void refreshJobs()} />
     </View>
   );
 }
