@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
-import { RefreshControl, SectionList, StyleSheet, Text, View } from 'react-native';
-import { useFocusEffect } from 'expo-router';
+import { Pressable, RefreshControl, SectionList, StyleSheet, Text, View } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
 
 import {
   EmptyState,
@@ -11,7 +11,6 @@ import {
 import { ApiError, apiGet } from '@/lib/api';
 import type { ActiveRouteState } from '@/features/routes/useActiveRoute';
 import type { Job, JobWithLocation } from '@/types/database';
-import { formatDateTime } from '@/lib/format';
 import { colors, radii, spacing } from '@/theme';
 
 type HistoryJob = Job & { location: JobWithLocation['location'] | null };
@@ -96,16 +95,21 @@ function HistoryJobCard({ job }: { job: HistoryJob }) {
   const locationName = job.location?.name || 'Completed job';
   const address = job.location?.address;
   return (
-    <View style={styles.card}>
-      <View style={styles.badge}>
-        <Text style={styles.badgeText}>OK</Text>
+    <Pressable
+      onPress={() => router.push({ pathname: '/jobs/[stopId]', params: { stopId: job.id, history: 'true' } })}
+      accessibilityRole="button"
+      accessibilityLabel={`View completed job ${locationName}`}
+      style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
+    >
+      <View style={styles.sequence}>
+        <Text style={styles.sequenceText}>✓</Text>
       </View>
       <View style={styles.details}>
         <Text style={styles.name} numberOfLines={1}>{locationName}</Text>
-        {address ? <Text style={styles.address} numberOfLines={2}>{address}</Text> : null}
-        <Text style={styles.meta}>Completed · Job created {formatDateTime(new Date(job.created_at))}</Text>
+        <Text style={styles.address} numberOfLines={1}>{address || 'Address unavailable'}</Text>
       </View>
-    </View>
+      <View style={styles.pill}><Text style={styles.pillText}>Completed</Text></View>
+    </Pressable>
   );
 }
 
@@ -120,20 +124,22 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: radii.lg,
+    borderRadius: radii.xl,
     backgroundColor: colors.surface,
   },
-  badge: {
-    width: 44,
-    height: 44,
+  sequence: {
+    width: 52,
+    height: 52,
     borderRadius: radii.pill,
-    backgroundColor: colors.success,
+    backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  badgeText: { color: colors.onPrimary, fontSize: 13, fontWeight: '800' },
-  details: { flex: 1, gap: spacing.xs },
-  name: { fontSize: 16, fontWeight: '700', color: colors.text },
+  sequenceText: { color: colors.onPrimary, fontSize: 22, fontWeight: '800' },
+  cardPressed: { opacity: 0.7 },
+  details: { flex: 1, gap: 2 },
+  name: { fontSize: 17, fontWeight: '700', color: colors.text },
   address: { fontSize: 14, color: colors.textMuted },
-  meta: { fontSize: 12, color: colors.textMuted },
+  pill: { paddingVertical: spacing.sm, paddingHorizontal: spacing.md, borderRadius: radii.pill, backgroundColor: colors.surfaceSubtle },
+  pillText: { fontSize: 13, fontWeight: '700', color: colors.text },
 });

@@ -1,19 +1,29 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Linking from 'expo-linking';
-import { useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Banner } from '@/components/ui/Banner';
-import { colors, radii, spacing } from '@/theme';
-import { ApiError, apiPatch } from '@/lib/api';
+import { colors, radii, sizes, spacing } from '@/theme';
+import { ApiError, apiGet, apiPatch } from '@/lib/api';
+import { formatDateTime } from '@/lib/format';
+import type { Job, JobWithLocation } from '@/types/database';
 
 import { JobScreenLayout } from './components/JobScreenLayout';
 import { ReportIssueButton } from './components/ReportIssueButton';
 import { RouteMap } from './components/RouteMap';
+import { EmptyState, RouteScreenLayout } from './components/RouteScreenLayout';
 import { getNavigationUrl } from './routeMap';
 import { isStopDone, type ActiveRouteStop } from './types';
+import type { ActiveRouteState } from './useActiveRoute';
 
 export default function JobDetailsScreen() {
+  const { stopId, history } = useLocalSearchParams<{ stopId: string; history?: string }>();
+  return history === 'true' ? <CompletedJobDetails jobId={stopId} /> : <ActiveJobDetailsScreen />;
+}
+
+function ActiveJobDetailsScreen() {
   const [error, setError] = useState<string | null>(null);
   const [openingMaps, setOpeningMaps] = useState(false);
   const [startingStop, setStartingStop] = useState(false);
@@ -105,6 +115,83 @@ export default function JobDetailsScreen() {
   );
 }
 
+type CompletedJobRecord = Job & { location: JobWithLocation['location'] | null };
+
+function CompletedJobDetails({ jobId }: { jobId: string }) {
+  const [state, setState] = useState<ActiveRouteState>({ status: 'loading' });
+  const [job, setJob] = useState<CompletedJobRecord | null>(null);
+  const latestRequest = useRef(0);
+
+  const load = useCallback(async () => {
+    const requestId = ++latestRequest.current;
+    try {
+      const [completed, assigned] = await Promise.all([
+        apiGet<Job[]>('/driver/jobs/completed'),
+        apiGet<JobWithLocation[]>('/driver/jobs'),
+      ]);
+      if (requestId !== latestRequest.current) return;
+      const completedJob = completed.find((item) => item.id === jobId);
+      if (!completedJob) {
+        setJob(null);
+        setState({ status: 'error', message: 'This completed job could not be found.' });
+        return;
+      }
+      const location = assigned.find((item) => item.id === completedJob.id)?.location ?? null;
+      setJob({ ...completedJob, location });
+      setState({ status: 'success', route: null });
+    } catch (error) {
+      if (requestId === latestRequest.current) {
+        const message = error instanceof ApiError && error.status === 401
+          ? 'Your session expired. Sign in again.'
+          : "Couldn't load this completed job. Try again in a moment.";
+        setState({ status: 'error', message });
+      }
+    }
+  }, [jobId]);
+
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load])
+  );
+
+  const retry = useCallback(() => {
+    setState({ status: 'loading' });
+    void load();
+  }, [load]);
+
+  return (
+    <RouteScreenLayout title="Jobs" state={state} onRetry={retry} showProgress={false}>
+      {() => job ? (
+        <ScrollView contentContainerStyle={styles.historyContent}>
+          <Pressable onPress={() => router.back()} accessibilityRole="button" style={styles.back}>
+            <MaterialCommunityIcons name="chevron-left" size={24} color={colors.primary} />
+            <Text style={styles.backLabel}>Back to History</Text>
+          </Pressable>
+          <Text style={styles.historySectionLabel}>Selected job</Text>
+          <View style={styles.card}>
+            <Text style={styles.name} accessibilityRole="header">
+              {job.location?.name || job.location?.address || 'Completed job'}
+            </Text>
+            <View style={styles.divider} />
+            <View style={styles.metadata}>
+              <Text style={styles.status}>Completed</Text>
+              <Text style={styles.note}>{job.location?.address || 'Address unavailable.'}</Text>
+              <Text style={styles.note}>Job created {formatDateTime(new Date(job.created_at))}</Text>
+            </View>
+            <View style={styles.photoPlaceholder} accessibilityLabel="Completion photo placeholder">
+              <MaterialCommunityIcons name="image-off-outline" size={42} color={colors.textMuted} />
+              <Text style={styles.photoPlaceholderText}>Photo upload feature will be added later.</Text>
+            </View>
+          </View>
+        </ScrollView>
+      ) : (
+        <EmptyState fill title="Completed job unavailable" body="Return to History and try another job." />
+      )}
+    </RouteScreenLayout>
+  );
+}
+
 const styles = StyleSheet.create({
   card: {
     backgroundColor: colors.surface,
@@ -127,4 +214,28 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   actionLabel: { fontSize: 20, fontWeight: '800', color: colors.text },
+  historyContent: {
+    flexGrow: 1,
+    width: '100%',
+    maxWidth: sizes.contentMaxWidth,
+    alignSelf: 'center',
+    padding: spacing.lg,
+    gap: spacing.lg,
+  },
+  historySectionLabel: { fontSize: 15, fontWeight: '800', textTransform: 'uppercase', color: colors.textMuted },
+  back: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', minHeight: 44 },
+  backLabel: { fontSize: 16, fontWeight: '700', color: colors.primary },
+  photoPlaceholder: {
+    minHeight: 200,
+    marginTop: spacing.md,
+    borderRadius: radii.md,
+    backgroundColor: colors.surfaceSubtle,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    padding: spacing.lg,
+  },
+  photoPlaceholderText: { fontSize: 14, fontWeight: '600', color: colors.textMuted, textAlign: 'center' },
 });
