@@ -63,7 +63,7 @@ const styles = StyleSheet.create({
     borderRadius: 26,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.text,
+    backgroundColor: colors.primary,
   },
   sequenceActive: {
     backgroundColor: colors.primary,
