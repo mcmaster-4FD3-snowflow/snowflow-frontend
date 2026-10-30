@@ -2,10 +2,10 @@ import { BaseModal } from '@/components/ui/BaseModal';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { colors, radii, spacing, typography } from '@/theme';
 import {
-    Pressable,
-    StyleSheet,
-    Text,
-    View
+  Pressable,
+  StyleSheet,
+  Text,
+  View
 } from 'react-native';
 
 type ManagerLogoutModalProps = {
@@ -21,7 +21,7 @@ export function LogoutModal({ visible, onClose }: ManagerLogoutModalProps) {
     await signOut();
   };
 
-return (
+  return (
     <BaseModal visible={visible} title="Logout" onClose={onClose} contentHeight={280}>
       <Text style={styles.promptMessageText}>
         Are you sure you want to log out?

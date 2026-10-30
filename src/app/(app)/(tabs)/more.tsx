@@ -29,9 +29,9 @@ export default function MoreScreen() {
       setResetFeedback(
         result.ok
           ? {
-              tone: 'success',
-              message: 'If this address belongs to your account, a password reset link is on its way.',
-            }
+            tone: 'success',
+            message: 'If this address belongs to your account, a password reset link is on its way.',
+          }
           : { tone: 'error', message: result.message }
       );
     } finally {

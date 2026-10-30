@@ -27,7 +27,7 @@ export default function ManagerSettingsScreen() {
       <View style={styles.headerDivider} />
 
       <View style={styles.contentBody}>
-        <Pressable 
+        <Pressable
           style={({ pressed }) => [styles.settingCard, pressed && styles.settingCardPressed]}
           onPress={() => handleAction('reset_password')}
         >
@@ -37,7 +37,7 @@ export default function ManagerSettingsScreen() {
           </View>
         </Pressable>
 
-        <Pressable 
+        <Pressable
           style={({ pressed }) => [styles.settingCard, pressed && styles.settingCardPressed]}
           onPress={() => handleAction('support')}
         >
@@ -47,7 +47,7 @@ export default function ManagerSettingsScreen() {
           </View>
         </Pressable>
 
-        <Pressable 
+        <Pressable
           style={({ pressed }) => [styles.settingCard, pressed && styles.settingCardPressed]}
           onPress={() => handleAction('logout')}
         >
@@ -59,9 +59,9 @@ export default function ManagerSettingsScreen() {
 
       </View>
 
-      <LogoutModal 
-        visible={logoutModalVisible} 
-        onClose={() => setLogoutModalVisible(false)} 
+      <LogoutModal
+        visible={logoutModalVisible}
+        onClose={() => setLogoutModalVisible(false)}
       />
     </View>
   );
