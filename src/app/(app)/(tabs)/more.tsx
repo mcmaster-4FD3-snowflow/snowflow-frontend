@@ -1,10 +1,9 @@
 import { Feather } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
-import { useState } from 'react';
+import { router } from 'expo-router';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Banner } from '@/components/ui/Banner';
 import { PrimaryButton } from '@/components/ui/PrimaryButton';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { useDisplayMode } from '@/theme/DisplayModeProvider';
@@ -12,32 +11,10 @@ import { colors, radii, sizes, spacing, typography } from '@/theme';
 import { fullName } from '@/types/database';
 
 export default function MoreScreen() {
-  const { session, profile, isProfileLoading, signOut, sendPasswordReset } = useAuth();
+  const { session, profile, isProfileLoading, signOut } = useAuth();
   const { mode, setMode, isLoaded: isDisplayModeLoaded } = useDisplayMode();
-  const [isResettingPassword, setIsResettingPassword] = useState(false);
-  const [resetFeedback, setResetFeedback] = useState<{ tone: 'success' | 'error'; message: string } | null>(null);
 
   const displayName = (profile && fullName(profile)) ?? session?.user.email ?? 'there';
-
-  async function requestPasswordReset() {
-    const email = session?.user.email;
-    if (!email || isResettingPassword) return;
-    setIsResettingPassword(true);
-    setResetFeedback(null);
-    try {
-      const result = await sendPasswordReset(email);
-      setResetFeedback(
-        result.ok
-          ? {
-            tone: 'success',
-            message: 'If this address belongs to your account, a password reset link is on its way.',
-          }
-          : { tone: 'error', message: result.message }
-      );
-    } finally {
-      setIsResettingPassword(false);
-    }
-  }
 
   return (
     <SafeAreaView style={styles.root} edges={['top']}>
@@ -82,19 +59,12 @@ export default function MoreScreen() {
 
             <Pressable
               accessibilityRole="button"
-              accessibilityState={{ disabled: isResettingPassword, busy: isResettingPassword }}
-              disabled={isResettingPassword || !session?.user.email}
-              onPress={() => void requestPasswordReset()}
+              onPress={() => router.push('/reset-password?demo=true')}
               style={({ pressed }) => [styles.resetButton, pressed && styles.pressed]}
             >
-              {isResettingPassword ? (
-                <ActivityIndicator color={colors.primary} />
-              ) : (
-                <Feather name="lock" size={18} color={colors.primary} />
-              )}
+              <Feather name="lock" size={18} color={colors.primary} />
               <Text style={styles.resetLabel}>Reset password</Text>
             </Pressable>
-            {resetFeedback ? <Banner tone={resetFeedback.tone} message={resetFeedback.message} /> : null}
           </View>
         </View>
 

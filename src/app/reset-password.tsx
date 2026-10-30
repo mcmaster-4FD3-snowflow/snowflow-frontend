@@ -1,4 +1,4 @@
-import { Link, router } from 'expo-router';
+import { Link, router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, type TextInputInstance } from 'react-native';
 
@@ -8,19 +8,35 @@ import { Banner } from '@/components/ui/Banner';
 import { FieldLabel } from '@/components/ui/FieldLabel';
 import { PasswordField } from '@/components/ui/PasswordField';
 import { PrimaryButton } from '@/components/ui/PrimaryButton';
+import { TextField } from '@/components/ui/TextField';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { MIN_PASSWORD_LENGTH } from '@/lib/validation';
 import { spacing, typography } from '@/theme';
 
+const DEMO_VERIFICATION_CODE = '111111';
+
 export default function ResetPasswordScreen() {
+  const { demo } = useLocalSearchParams<{ demo?: string }>();
+  const demoMode = demo === 'true';
   const { session, updatePassword } = useAuth();
 
+  const [verificationCode, setVerificationCode] = useState('');
+  const [isDemoVerified, setIsDemoVerified] = useState(false);
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const confirmationRef = useRef<TextInputInstance>(null);
+
+  const verifyDemoCode = () => {
+    setError(null);
+    if (verificationCode !== DEMO_VERIFICATION_CODE) {
+      setError('That verification code is incorrect.');
+      return;
+    }
+    setIsDemoVerified(true);
+  };
 
   const handleSubmit = async () => {
     if (isSubmitting) {
@@ -47,7 +63,7 @@ export default function ResetPasswordScreen() {
       return;
     }
 
-    router.replace('/');
+    router.replace(demoMode ? '/more' : '/');
   };
 
   if (!session) {
@@ -68,44 +84,79 @@ export default function ResetPasswordScreen() {
 
   return (
     <AuthScreenLayout>
-      <BrandHeader subtitle="Choose a new password" />
+      <BrandHeader subtitle={demoMode ? 'Demo password reset' : 'Choose a new password'} />
 
       <View style={styles.form}>
         {error ? <Banner tone="error" message={error} /> : null}
 
-        <View>
-          <FieldLabel>New password</FieldLabel>
-          <PasswordField
-            value={password}
-            onChangeText={setPassword}
-            placeholder={`At least ${MIN_PASSWORD_LENGTH} characters`}
-            hasError={Boolean(error)}
-            autoComplete="new-password"
-            textContentType="newPassword"
-            returnKeyType="next"
-            submitBehavior="submit"
-            onSubmitEditing={() => confirmationRef.current?.focus()}
-            editable={!isSubmitting}
-          />
-        </View>
+        {demoMode && !isDemoVerified ? (
+          <>
+            <View>
+              <FieldLabel>Verification code</FieldLabel>
+              <TextField
+                icon="key"
+                value={verificationCode}
+                onChangeText={(value) => setVerificationCode(value.replace(/\D/g, '').slice(0, 6))}
+                placeholder="6-digit code"
+                keyboardType="number-pad"
+                autoComplete="one-time-code"
+                maxLength={6}
+                returnKeyType="go"
+                onSubmitEditing={verifyDemoCode}
+              />
+              <Text style={styles.demoHint}>Demo code: {DEMO_VERIFICATION_CODE}</Text>
+            </View>
+            <PrimaryButton label="Verify code" onPress={verifyDemoCode} />
+          </>
+        ) : (
+          <>
+            <View>
+              <FieldLabel>New password</FieldLabel>
+              <PasswordField
+                value={password}
+                onChangeText={setPassword}
+                placeholder={`At least ${MIN_PASSWORD_LENGTH} characters`}
+                hasError={Boolean(error)}
+                autoComplete="new-password"
+                textContentType="newPassword"
+                returnKeyType="next"
+                submitBehavior="submit"
+                onSubmitEditing={() => confirmationRef.current?.focus()}
+                editable={!isSubmitting}
+              />
+            </View>
 
-        <View>
-          <FieldLabel>Confirm password</FieldLabel>
-          <PasswordField
-            ref={confirmationRef}
-            value={confirmation}
-            onChangeText={setConfirmation}
-            placeholder="Re-enter your new password"
-            hasError={Boolean(error)}
-            autoComplete="new-password"
-            textContentType="newPassword"
-            returnKeyType="go"
-            onSubmitEditing={handleSubmit}
-            editable={!isSubmitting}
-          />
-        </View>
+            <View>
+              <FieldLabel>Confirm password</FieldLabel>
+              <PasswordField
+                ref={confirmationRef}
+                value={confirmation}
+                onChangeText={setConfirmation}
+                placeholder="Re-enter your new password"
+                hasError={Boolean(error)}
+                autoComplete="new-password"
+                textContentType="newPassword"
+                returnKeyType="go"
+                onSubmitEditing={handleSubmit}
+                editable={!isSubmitting}
+              />
+            </View>
 
-        <PrimaryButton label="Update password" onPress={handleSubmit} loading={isSubmitting} />
+            <PrimaryButton label="Update password" onPress={handleSubmit} loading={isSubmitting} />
+          </>
+        )}
+
+        {demoMode ? (
+          <Pressable
+            onPress={() => router.replace('/more')}
+            disabled={isSubmitting}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: isSubmitting }}
+            style={styles.centered}
+          >
+            <Text style={styles.link}>Cancel</Text>
+          </Pressable>
+        ) : null}
       </View>
     </AuthScreenLayout>
   );
@@ -119,5 +170,6 @@ const styles = StyleSheet.create({
   centered: {
     alignSelf: 'center',
   },
+  demoHint: { ...typography.caption, marginTop: spacing.sm },
   link: typography.link,
 });
