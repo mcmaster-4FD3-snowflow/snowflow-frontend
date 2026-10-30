@@ -447,7 +447,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   cancelButton: {
-    backgroundColor: '#EAEAEF',
+    backgroundColor: colors.surfaceSubtle,
     height: 48,
     borderRadius: radii.pill,
     justifyContent: 'center',

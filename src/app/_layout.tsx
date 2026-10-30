@@ -6,6 +6,7 @@ import { Platform } from 'react-native';
 import { SplashScreenController } from '@/components/SplashScreenController';
 import { AuthProvider, useAuth } from '@/features/auth/AuthProvider';
 import { useAuthDeepLinks } from '@/lib/authLinking';
+import { DisplayModeProvider } from '@/theme/DisplayModeProvider';
 import { colors } from '@/theme';
 import LogBox from '@expo/log-box/LogBox';
 
@@ -17,10 +18,12 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
-        <AuthProvider>
-          <SplashScreenController />
-          <RootNavigator />
-        </AuthProvider>
+        <DisplayModeProvider>
+          <AuthProvider>
+            <SplashScreenController />
+            <RootNavigator />
+          </AuthProvider>
+        </DisplayModeProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

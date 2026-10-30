@@ -54,7 +54,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   confirmButton: {
-    backgroundColor: '#6C5CE7',
+    backgroundColor: colors.primary,
     height: 46,
     borderRadius: radii.pill,
     justifyContent: 'center',
@@ -65,7 +65,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   cancelButton: {
-    backgroundColor: '#EAEAEF',
+    backgroundColor: colors.surfaceSubtle,
     height: 46,
     borderRadius: radii.pill,
     justifyContent: 'center',

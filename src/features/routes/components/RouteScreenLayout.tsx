@@ -26,7 +26,7 @@ export function RouteScreenLayout({ title, state, onRetry, showProgress = true, 
 
   return (
     <SafeAreaView style={styles.root} edges={['top']}>
-      <StatusBar style="dark" />
+      <StatusBar style="auto" />
 
       <View style={styles.header}>
         <View style={styles.inner}>

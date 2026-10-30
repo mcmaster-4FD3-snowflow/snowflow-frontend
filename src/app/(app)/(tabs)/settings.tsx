@@ -32,7 +32,7 @@ export default function ManagerSettingsScreen() {
           onPress={() => handleAction('reset_password')}
         >
           <View style={styles.cardContentRow}>
-            <Feather name="lock" size={20} color={colors.primary || '#6C5CE7'} style={styles.cardIcon} />
+            <Feather name="lock" size={20} color={colors.primary} style={styles.cardIcon} />
             <Text style={styles.cardText}>Reset Password</Text>
           </View>
         </Pressable>
@@ -42,7 +42,7 @@ export default function ManagerSettingsScreen() {
           onPress={() => handleAction('support')}
         >
           <View style={styles.cardContentRow}>
-            <Feather name="user" size={20} color={colors.primary || '#6C5CE7'} style={styles.cardIcon} />
+            <Feather name="user" size={20} color={colors.primary} style={styles.cardIcon} />
             <Text style={styles.cardText}>Support</Text>
           </View>
         </Pressable>
@@ -52,7 +52,7 @@ export default function ManagerSettingsScreen() {
           onPress={() => handleAction('logout')}
         >
           <View style={styles.cardContentRow}>
-            <Feather name="log-out" size={20} color={colors.primary || '#6C5CE7'} style={styles.cardIcon} />
+            <Feather name="log-out" size={20} color={colors.primary} style={styles.cardIcon} />
             <Text style={styles.cardText}>Logout</Text>
           </View>
         </Pressable>
@@ -98,14 +98,14 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderRadius: radii.lg,
     borderWidth: 1.5,
-    borderColor: colors.primary || '#6C5CE7',
+    borderColor: colors.primary,
     height: 56,
     justifyContent: 'center',
     paddingHorizontal: spacing.lg,
     ...shadows.card,
   },
   settingCardPressed: {
-    backgroundColor: colors.surfaceMuted || '#F2F2F7',
+    backgroundColor: colors.surfaceMuted,
     opacity: 0.9,
   },
   cardContentRow: {

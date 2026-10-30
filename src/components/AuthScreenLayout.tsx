@@ -8,7 +8,7 @@ import { colors, sizes, spacing } from '@/theme';
 export function AuthScreenLayout({ children }: PropsWithChildren) {
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-      <StatusBar style="dark" />
+      <StatusBar style="auto" />
       <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView
           contentContainerStyle={styles.scrollContent}

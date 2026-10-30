@@ -215,7 +215,7 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: radii.pill,
-    backgroundColor: '#EEEAFE',
+    backgroundColor: colors.surfaceSubtle,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -261,7 +261,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   cancelButton: {
-    backgroundColor: '#EAEAEF',
+    backgroundColor: colors.surfaceSubtle,
     height: 48,
     borderRadius: radii.pill,
     justifyContent: 'center',

@@ -1,40 +1,99 @@
-import { Platform, type TextStyle, type ViewStyle } from 'react-native';
+import { DynamicColorIOS, Platform, PlatformColor, type ColorValue, type TextStyle, type ViewStyle } from 'react-native';
 
-export const colors = {
-  background: '#F7F8FA',
-  surface: '#FFFFFF',
-  surfaceMuted: '#F9FAFB',
-  surfaceSubtle: '#F3F4F6',
-
-  primary: '#6246F5',
-  primaryPressed: '#5134E8',
-  primaryDisabled: '#BDB2FA',
-  onPrimary: '#FFFFFF',
-
-  accent: '#2563EB',
-  accentPressed: '#1D4ED8',
-
-  text: '#111827',
-  textSecondary: '#374151',
-  textMuted: '#6B7280',
-  placeholder: '#9CA3AF',
-  icon: '#9CA3AF',
-  label: '#1F2937',
-
-  border: '#E5E7EB',
-  borderStrong: '#D1D5DB',
-
-  danger: '#DC2626',
-  dangerSurface: '#FEF2F2',
-  dangerBorder: '#FECACA',
-
-  success: '#047857',
-  successSurface: '#ECFDF5',
-  successBorder: '#A7F3D0',
-  successDot: '#10B981',
-
-  brandNavy: '#152B5E',
+export const colorPalettes = {
+  light: {
+    background: '#F7F8FA',
+    surface: '#FFFFFF',
+    surfaceMuted: '#F9FAFB',
+    surfaceSubtle: '#F3F4F6',
+    primary: '#6246F5',
+    primaryPressed: '#5134E8',
+    primaryDisabled: '#BDB2FA',
+    onPrimary: '#FFFFFF',
+    accent: '#2563EB',
+    accentPressed: '#1D4ED8',
+    text: '#111827',
+    textSecondary: '#374151',
+    textMuted: '#6B7280',
+    placeholder: '#9CA3AF',
+    icon: '#9CA3AF',
+    label: '#1F2937',
+    border: '#E5E7EB',
+    borderStrong: '#D1D5DB',
+    danger: '#DC2626',
+    dangerSurface: '#FEF2F2',
+    dangerBorder: '#FECACA',
+    success: '#047857',
+    successSurface: '#ECFDF5',
+    successBorder: '#A7F3D0',
+    successDot: '#10B981',
+    brandNavy: '#152B5E',
+  },
+  dark: {
+    background: '#101116',
+    surface: '#191A21',
+    surfaceMuted: '#20212A',
+    surfaceSubtle: '#272833',
+    primary: '#8E80FF',
+    primaryPressed: '#A99EFF',
+    primaryDisabled: '#514A7A',
+    onPrimary: '#FFFFFF',
+    accent: '#8AB4F8',
+    accentPressed: '#A8C7FA',
+    text: '#F3F4F6',
+    textSecondary: '#D1D5DB',
+    textMuted: '#A1A1AA',
+    placeholder: '#9CA3AF',
+    icon: '#A1A1AA',
+    label: '#E5E7EB',
+    border: '#383943',
+    borderStrong: '#4B4D58',
+    danger: '#F87171',
+    dangerSurface: '#3A1D22',
+    dangerBorder: '#7F343B',
+    success: '#34D399',
+    successSurface: '#14332A',
+    successBorder: '#22634F',
+    successDot: '#34D399',
+    brandNavy: '#AFC5FF',
+  },
 } as const;
+
+type ColorToken = keyof typeof colorPalettes.light;
+type ThemeColorValue = Exclude<ColorValue, null | number>;
+
+const androidSystemColors: Partial<Record<ColorToken, string>> = {
+  background: '?attr/colorBackground',
+  surface: '?attr/colorBackground',
+  surfaceMuted: '?attr/colorBackground',
+  surfaceSubtle: '?attr/colorBackground',
+  text: '?attr/textColorPrimary',
+  textSecondary: '?attr/textColorSecondary',
+  textMuted: '?attr/textColorSecondary',
+  placeholder: '?attr/textColorHint',
+  icon: '?attr/textColorSecondary',
+  label: '?attr/textColorPrimary',
+  border: '?attr/colorControlHighlight',
+  borderStrong: '?attr/colorControlHighlight',
+};
+
+function colorValue(token: ColorToken): ThemeColorValue {
+  const light = colorPalettes.light[token];
+  const dark = colorPalettes.dark[token];
+  if (Platform.OS === 'ios') {
+    return DynamicColorIOS({ light, dark }) as ThemeColorValue;
+  }
+  if (Platform.OS === 'android') {
+    const systemColor = androidSystemColors[token];
+    return systemColor ? PlatformColor(systemColor) : light;
+  }
+  const cssToken = token.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
+  return `var(--snowflow-${cssToken})`;
+}
+
+export const colors = Object.fromEntries(
+  (Object.keys(colorPalettes.light) as ColorToken[]).map((token) => [token, colorValue(token)])
+) as { [Token in ColorToken]: ThemeColorValue };
 
 export const spacing = {
   xs: 4,
