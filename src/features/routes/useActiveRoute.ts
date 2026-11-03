@@ -3,7 +3,7 @@ import { useCallback, useRef, useState } from 'react';
 
 import { ApiError, apiGet } from '@/lib/api';
 
-import type { ActiveRoute } from './types';
+import { normalizeActiveRoute, type ActiveRoute, type ActiveRouteResponse } from './types';
 
 export type ActiveRouteState =
   | { status: 'loading' }
@@ -30,7 +30,8 @@ export function useActiveRoute() {
   const load = useCallback(async () => {
     const requestId = ++latestRequest.current;
     try {
-      const route = await apiGet<ActiveRoute>('/driver/route');
+      const response = await apiGet<ActiveRouteResponse>('/driver/route');
+      const route = normalizeActiveRoute(response);
       if (requestId === latestRequest.current) {
         setState({ status: 'success', route });
       }

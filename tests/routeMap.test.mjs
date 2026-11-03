@@ -14,9 +14,38 @@ import {
   getStopMarker,
   getRouteWaypoints,
   mapMarkerColors,
+  normalizeActiveRoute,
 } from '../src/features/routes/types.ts';
 
 const stop = (sequence_order, status) => ({ stop_id: `stop-${sequence_order}`, sequence_order, status });
+
+test('normalizes Azure stop IDs for navigation, selection, and stop actions without replacing job IDs', () => {
+  const response = {
+    route_id: 'route-1',
+    stops: [
+      { id: 'azure-stop-1', job_id: 'job-1', sequence_order: 1, status: 'CLEARED' },
+      { id: 'azure-stop-2', job_id: 'job-2', sequence_order: 2, status: 'IN_PROGRESS' },
+      { id: 'azure-stop-3', job_id: 'job-3', sequence_order: 3, status: 'PENDING' },
+    ],
+  };
+  const route = normalizeActiveRoute(response);
+  assert.equal(route.route_id, response.route_id);
+  assert.deepEqual(route.stops.map((item) => item.stop_id), ['azure-stop-1', 'azure-stop-2', 'azure-stop-3']);
+  assert.deepEqual(route.stops.map((item) => item.job_id), ['job-1', 'job-2', 'job-3']);
+  assert.equal(getCurrentStop(route.stops)?.stop_id, 'azure-stop-2');
+  assert.equal(route.stops.find((item) => item.stop_id === 'azure-stop-3')?.job_id, 'job-3');
+  assert.deepEqual(getRouteWaypoints(route.stops, 'azure-stop-2').map((item) => item.color), [
+    mapMarkerColors.otherJob,
+    mapMarkerColors.currentJob,
+    mapMarkerColors.otherJob,
+  ]);
+  assert.equal('stop_id' in response.stops[0], false);
+});
+
+test('preserves stop_id responses from the reference backend', () => {
+  const response = { route_id: 'route-1', stops: [stop(1, 'PENDING')] };
+  assert.deepEqual(normalizeActiveRoute(response), response);
+});
 
 test('all marker images have correct 1x through 4x resolutions and scalable vector versions', () => {
   for (const name of ['job-current', 'job-selected', 'job-other', 'depot']) {

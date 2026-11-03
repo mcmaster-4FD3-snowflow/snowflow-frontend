@@ -60,6 +60,20 @@ export type ActiveRoute = {
   stops: ActiveRouteStop[];
 };
 
+export type ActiveRouteResponse = Omit<ActiveRoute, 'stops'> & {
+  stops: (ActiveRouteStop | (Omit<ActiveRouteStop, 'stop_id'> & { id: string }))[];
+};
+
+export function normalizeActiveRoute(response: ActiveRouteResponse): ActiveRoute {
+  return {
+    ...response,
+    stops: response.stops.map((stop) => ({
+      ...stop,
+      stop_id: 'stop_id' in stop ? stop.stop_id : stop.id,
+    })),
+  };
+}
+
 export function isStopDone(status: StopStatus): boolean {
   return status === 'CLEARED' || status === 'SKIPPED';
 }
