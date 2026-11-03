@@ -1,10 +1,12 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
 import * as Linking from 'expo-linking';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Banner } from '@/components/ui/Banner';
+import { PrimaryButton } from '@/components/ui/PrimaryButton';
 import { colors, radii, sizes, spacing } from '@/theme';
 import { ApiError, apiGet, apiPatch } from '@/lib/api';
 import { formatDateTime } from '@/lib/format';
@@ -36,7 +38,9 @@ function ActiveJobDetailsScreen() {
       await refresh();
     } catch (cause) {
       console.warn('PATCH /driver/stops/{stop_id}/start failed:', cause);
-      setError(cause instanceof ApiError ? cause.message : "Couldn't start this job. Check your connection and try again.");
+      setError(
+        cause instanceof ApiError ? cause.message : "Couldn't start this job. Check your connection and try again."
+      );
     } finally {
       setStartingStop(false);
     }
@@ -115,19 +119,31 @@ function ActiveJobDetailsScreen() {
   );
 }
 
-type CompletedJobRecord = Job & { location: JobWithLocation['location'] | null };
+type CompletedStop = Pick<
+  ActiveRouteStop,
+  'job_id' | 'photo_url' | 'name' | 'address' | 'completed_at' | 'sequence_order'
+>;
+type CompletedJobRecord = Job & {
+  location: Pick<JobWithLocation['location'], 'name' | 'address'> | null;
+  photo_url: string | null;
+  completed_at?: string | null;
+  sequence_order?: number;
+};
 
 function CompletedJobDetails({ jobId }: { jobId: string }) {
   const [state, setState] = useState<ActiveRouteState>({ status: 'loading' });
   const [job, setJob] = useState<CompletedJobRecord | null>(null);
+  const [photoError, setPhotoError] = useState(false);
+  const [photoAttempt, setPhotoAttempt] = useState(0);
   const latestRequest = useRef(0);
 
   const load = useCallback(async () => {
     const requestId = ++latestRequest.current;
     try {
-      const [completed, assigned] = await Promise.all([
+      const [completed, assigned, stops] = await Promise.all([
         apiGet<Job[]>('/driver/jobs/completed'),
         apiGet<JobWithLocation[]>('/driver/jobs'),
+        apiGet<CompletedStop[]>('/driver/stops/completed'),
       ]);
       if (requestId !== latestRequest.current) return;
       const completedJob = completed.find((item) => item.id === jobId);
@@ -136,14 +152,23 @@ function CompletedJobDetails({ jobId }: { jobId: string }) {
         setState({ status: 'error', message: 'This completed job could not be found.' });
         return;
       }
-      const location = assigned.find((item) => item.id === completedJob.id)?.location ?? null;
-      setJob({ ...completedJob, location });
+      const completedStop = stops.find((item) => item.job_id === completedJob.id);
+      const location = assigned.find((item) => item.id === completedJob.id)?.location ?? completedStop ?? null;
+      setJob({
+        ...completedJob,
+        location,
+        photo_url: completedStop?.photo_url ?? null,
+        completed_at: completedStop?.completed_at,
+        sequence_order: completedStop?.sequence_order,
+      });
+      setPhotoError(false);
       setState({ status: 'success', route: null });
     } catch (error) {
       if (requestId === latestRequest.current) {
-        const message = error instanceof ApiError && error.status === 401
-          ? 'Your session expired. Sign in again.'
-          : "Couldn't load this completed job. Try again in a moment.";
+        const message =
+          error instanceof ApiError && error.status === 401
+            ? 'Your session expired. Sign in again.'
+            : "Couldn't load this completed job. Try again in a moment.";
         setState({ status: 'error', message });
       }
     }
@@ -161,33 +186,75 @@ function CompletedJobDetails({ jobId }: { jobId: string }) {
   }, [load]);
 
   return (
-    <RouteScreenLayout title="Jobs" state={state} onRetry={retry} showProgress={false}>
-      {() => job ? (
-        <ScrollView contentContainerStyle={styles.historyContent}>
-          <Pressable onPress={() => router.back()} accessibilityRole="button" style={styles.back}>
-            <MaterialCommunityIcons name="chevron-left" size={24} color={colors.primary} />
-            <Text style={styles.backLabel}>Back to History</Text>
-          </Pressable>
-          <Text style={styles.historySectionLabel}>Selected job</Text>
-          <View style={styles.card}>
-            <Text style={styles.name} accessibilityRole="header">
-              {job.location?.name || job.location?.address || 'Completed job'}
-            </Text>
+    <RouteScreenLayout
+      title={job?.sequence_order ? `History - #${job.sequence_order}` : 'History'}
+      state={state}
+      onRetry={retry}
+      showProgress={false}
+    >
+      {() =>
+        job ? (
+          <ScrollView contentContainerStyle={styles.historyContent}>
+            <Pressable
+              onPress={() => router.navigate('/history')}
+              accessibilityRole="button"
+              accessibilityLabel="History"
+              style={styles.back}
+            >
+              <MaterialCommunityIcons name="chevron-left" size={24} color={colors.primary} />
+              <Text style={styles.backLabel}>History</Text>
+            </Pressable>
+            <Text style={styles.historySectionLabel}>Completed job - proof</Text>
+            <View style={styles.historyJobCard}>
+              <View style={styles.historySequence}>
+                <Text style={styles.historySequenceText}>{job.sequence_order ? `#${job.sequence_order}` : 'Done'}</Text>
+              </View>
+              <Text style={styles.historyAddress}>
+                {job.location?.address || job.location?.name || 'Address unavailable'}
+              </Text>
+            </View>
+            <View style={styles.divider} />
+            <View style={styles.historyPhotoArea}>
+              {job.photo_url && !photoError ? (
+                <Image
+                  key={`${job.id}-${photoAttempt}`}
+                  source={{ uri: job.photo_url }}
+                  contentFit="contain"
+                  style={styles.completionPhoto}
+                  accessibilityLabel="Completion proof photo"
+                  onError={() => setPhotoError(true)}
+                />
+              ) : (
+                <View style={styles.photoPlaceholder}>
+                  <MaterialCommunityIcons name="image-off-outline" size={64} color={colors.textMuted} />
+                  <Text style={styles.photoPlaceholderText}>
+                    {photoError ? "Couldn't load the completion photo." : 'No completion photo was uploaded.'}
+                  </Text>
+                  {photoError ? (
+                    <PrimaryButton
+                      label="Retry photo"
+                      onPress={() => {
+                        setPhotoAttempt((attempt) => attempt + 1);
+                        setPhotoError(false);
+                      }}
+                    />
+                  ) : null}
+                </View>
+              )}
+              {job.location?.name ? <Text style={styles.photoCaption}>{job.location.name}</Text> : null}
+            </View>
             <View style={styles.divider} />
             <View style={styles.metadata}>
               <Text style={styles.status}>Completed</Text>
-              <Text style={styles.note}>{job.location?.address || 'Address unavailable.'}</Text>
+              {job.completed_at ? <Text style={styles.note}>{formatDateTime(new Date(job.completed_at))}</Text> : null}
               <Text style={styles.note}>Job created {formatDateTime(new Date(job.created_at))}</Text>
             </View>
-            <View style={styles.photoPlaceholder} accessibilityLabel="Completion photo placeholder">
-              <MaterialCommunityIcons name="image-off-outline" size={42} color={colors.textMuted} />
-              <Text style={styles.photoPlaceholderText}>Photo upload feature will be added later.</Text>
-            </View>
-          </View>
-        </ScrollView>
-      ) : (
-        <EmptyState fill title="Completed job unavailable" body="Return to History and try another job." />
-      )}
+            <PrimaryButton label="Back to History" onPress={() => router.navigate('/history')} />
+          </ScrollView>
+        ) : (
+          <EmptyState fill title="Completed job unavailable" body="Return to History and try another job." />
+        )
+      }
     </RouteScreenLayout>
   );
 }
@@ -221,17 +288,53 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     padding: spacing.lg,
     gap: spacing.lg,
+    paddingBottom: spacing.xxxl,
   },
   historySectionLabel: { fontSize: 15, fontWeight: '800', textTransform: 'uppercase', color: colors.textMuted },
   back: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', minHeight: 44 },
   backLabel: { fontSize: 16, fontWeight: '700', color: colors.primary },
+  historyJobCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    borderWidth: 2,
+    borderColor: colors.primary,
+    borderRadius: radii.lg,
+    backgroundColor: colors.surface,
+    paddingLeft: spacing.md,
+    minHeight: 80,
+  },
+  historySequence: {
+    minWidth: 48,
+    minHeight: 48,
+    padding: spacing.sm,
+    borderRadius: radii.pill,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  historySequenceText: { fontSize: 20, fontWeight: '800', color: colors.onPrimary },
+  historyAddress: {
+    flex: 1,
+    fontSize: 17,
+    fontWeight: '800',
+    color: colors.text,
+    paddingVertical: spacing.md,
+    paddingRight: spacing.sm,
+  },
+  historyPhotoArea: {
+    flexGrow: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.lg,
+    paddingVertical: spacing.xxl,
+    minHeight: 300,
+  },
+  photoCaption: { fontSize: 14, color: colors.textMuted, lineHeight: 21 },
+  completionPhoto: { width: '100%', height: 300, borderRadius: radii.lg, backgroundColor: colors.surfaceSubtle },
   photoPlaceholder: {
-    minHeight: 200,
-    marginTop: spacing.md,
-    borderRadius: radii.md,
-    backgroundColor: colors.surfaceSubtle,
-    borderWidth: 1,
-    borderColor: colors.border,
+    width: '100%',
+    minHeight: 240,
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.sm,

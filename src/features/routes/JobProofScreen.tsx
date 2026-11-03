@@ -11,6 +11,7 @@ import { ApiError, apiPatchFormData } from '@/lib/api';
 import { colors, radii, spacing } from '@/theme';
 
 import { JobScreenLayout } from './components/JobScreenLayout';
+import { createProofPhotoFormData, getProofPhotoMetadata } from './proofPhoto';
 
 export default function JobProofScreen() {
   const { stopId } = useLocalSearchParams<{ stopId: string }>();
@@ -19,6 +20,7 @@ export default function JobProofScreen() {
   const [picking, setPicking] = useState(false);
   const [uploading, setUploading] = useState(false);
   const selectionRequest = useRef(0);
+  const uploadPending = useRef(false);
 
   useFocusEffect(
     useCallback(() => {
@@ -32,6 +34,7 @@ export default function JobProofScreen() {
   );
 
   async function pickPhoto(source: 'camera' | 'library') {
+    if (uploadPending.current || picking) return;
     const request = ++selectionRequest.current;
     setError(null);
     setPicking(true);
@@ -58,12 +61,14 @@ export default function JobProofScreen() {
           ? await ImagePicker.launchCameraAsync(options)
           : await ImagePicker.launchImageLibraryAsync(options);
       if (request === selectionRequest.current && !result.canceled) {
-        setPhoto(result.assets[0]);
+        const selected = result.assets[0];
+        getProofPhotoMetadata(selected, stopId);
+        setPhoto(selected);
       }
     } catch (cause) {
       console.warn('Could not select cleanup photo:', cause);
       if (request === selectionRequest.current) {
-        setError("Couldn't open the camera or photo library. Try again or choose a different source.");
+        setError(cause instanceof Error ? cause.message : "Couldn't open the camera or photo library. Try again.");
       }
     } finally {
       if (request === selectionRequest.current) {
@@ -73,29 +78,26 @@ export default function JobProofScreen() {
   }
 
   async function completeStop() {
-    if (!photo) return;
+    if (!photo || picking || uploadPending.current) return;
+    uploadPending.current = true;
+    const request = selectionRequest.current;
     setError(null);
     setUploading(true);
     try {
-      const body = new FormData();
-      if (Platform.OS === 'web' && photo.file) {
-        body.append('photo', photo.file);
-      } else {
-        body.append(
-          'photo',
-          {
-            uri: photo.uri,
-            name: photo.fileName ?? `proof-${stopId}.jpg`,
-            type: photo.mimeType ?? 'image/jpeg',
-          } as unknown as Blob
-        );
-      }
+      const body = await createProofPhotoFormData(photo, stopId, Platform.OS);
       await apiPatchFormData(`/driver/stops/${stopId}/done`, body);
-      router.dismissTo('/jobs');
+      if (request === selectionRequest.current) router.dismissTo('/jobs');
     } catch (cause) {
       console.warn('PATCH /driver/stops/{stop_id}/done failed:', cause);
-      setError(cause instanceof ApiError ? cause.message : "Couldn't upload proof. Check your connection and try again.");
+      if (request === selectionRequest.current) {
+        setError(
+          cause instanceof ApiError || (cause instanceof Error && !(cause instanceof TypeError))
+            ? cause.message
+            : "Couldn't upload proof. Check your connection and try again."
+        );
+      }
     } finally {
+      uploadPending.current = false;
       setUploading(false);
     }
   }
@@ -115,26 +117,26 @@ export default function JobProofScreen() {
                   contentFit="contain"
                   accessibilityLabel="Selected cleanup proof photo"
                 />
-                <Text style={styles.caption}>Photo selected. Uploading it will complete this job.</Text>
+                <Text style={styles.caption}>{photo.fileName || 'Cleanup photo'}</Text>
               </>
             ) : (
               <Pressable
                 onPress={() => void pickPhoto('camera')}
-                disabled={picking}
+                disabled={picking || uploading}
                 accessibilityRole="button"
                 accessibilityLabel="Take a cleanup photo"
-                accessibilityState={{ disabled: picking, busy: picking }}
+                accessibilityState={{ disabled: picking || uploading, busy: picking }}
                 style={({ pressed }) => [styles.camera, pressed && { opacity: 0.7 }]}
               >
                 <MaterialCommunityIcons name="camera-outline" size={64} color={colors.primary} />
-                <Text style={styles.cameraLabel}>Click here to take a photo</Text>
+                <Text style={styles.cameraLabel}>Take photo</Text>
               </Pressable>
             )}
             <View style={styles.sources}>
               {photo ? (
                 <Pressable
                   onPress={() => void pickPhoto('camera')}
-                  disabled={picking}
+                  disabled={picking || uploading}
                   accessibilityRole="button"
                   style={styles.sourceButton}
                 >
@@ -143,7 +145,7 @@ export default function JobProofScreen() {
               ) : null}
               <Pressable
                 onPress={() => void pickPhoto('library')}
-                disabled={picking}
+                disabled={picking || uploading}
                 accessibilityRole="button"
                 style={styles.sourceButton}
               >
@@ -157,14 +159,17 @@ export default function JobProofScreen() {
           <View style={styles.actions}>
             <View style={styles.action}>
               <PrimaryButton
-                label="Complete job"
+                label="Upload and complete job"
                 loading={uploading}
                 disabled={!photo || picking}
                 onPress={() => void completeStop()}
               />
             </View>
             <Pressable
-              onPress={() => router.dismissTo({ pathname: '/jobs/[stopId]', params: { stopId } })}
+              onPress={() => {
+                if (!uploadPending.current) router.dismissTo({ pathname: '/jobs/[stopId]', params: { stopId } });
+              }}
+              disabled={uploading}
               accessibilityRole="button"
               style={({ pressed }) => [styles.cancel, pressed && { opacity: 0.7 }]}
             >
