@@ -41,3 +41,7 @@ example
 # generated native folders
 /ios
 /android
+
+# Firebase config (set GOOGLE_SERVICES_JSON to its path)
+google-services.json
+GoogleService-Info.plist

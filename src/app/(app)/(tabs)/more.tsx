@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PrimaryButton } from '@/components/ui/PrimaryButton';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { NotificationSettings } from '@/features/notifications/NotificationSettings';
 import { useDisplayMode } from '@/theme/DisplayModeProvider';
 import { colors, radii, sizes, spacing, typography } from '@/theme';
 import { fullName } from '@/types/database';
@@ -65,6 +66,8 @@ export default function MoreScreen() {
               <Feather name="lock" size={18} color={colors.primary} />
               <Text style={styles.resetLabel}>Reset password</Text>
             </Pressable>
+
+            <NotificationSettings />
           </View>
         </View>
 

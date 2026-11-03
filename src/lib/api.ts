@@ -69,6 +69,10 @@ export function apiPatchFormData<T>(path: string, body: FormData): Promise<T> {
   return authenticatedRequest<T>(path, { method: 'PATCH', body });
 }
 
+export function apiDelete<T>(path: string): Promise<T> {
+  return authenticatedRequest<T>(path, { method: 'DELETE' });
+}
+
 async function authenticatedRequest<T>(path: string, init: RequestInit): Promise<T> {
   // getSession() refreshes an expired access token before returning it.
   const { data } = await supabase.auth.getSession();
@@ -99,5 +103,6 @@ async function authenticatedRequest<T>(path: string, init: RequestInit): Promise
     throw new ApiError(response.status, detail);
   }
 
-  return (await response.json()) as T;
+  // 204 No Content has no body to parse.
+  return response.status === 204 ? (undefined as T) : ((await response.json()) as T);
 }

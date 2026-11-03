@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LogoutModal } from '@/features/manager/components/LogoutModal';
+import { NotificationSettings } from '@/features/notifications/NotificationSettings';
 
 export default function ManagerSettingsScreen() {
   const insets = useSafeAreaInsets();
@@ -57,6 +58,7 @@ export default function ManagerSettingsScreen() {
           </View>
         </Pressable>
 
+        <NotificationSettings />
       </View>
 
       <LogoutModal
