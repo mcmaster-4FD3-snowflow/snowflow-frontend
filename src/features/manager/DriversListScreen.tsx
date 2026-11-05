@@ -1,5 +1,6 @@
 import { colors, radii, spacing, typography } from '@/theme';
 import { Feather } from '@expo/vector-icons';
+import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -15,20 +16,17 @@ type NumberedDriver = {
 
 function namePart(value: string | null): string {
   return value?.trim() ?? '';
-
 }
 
-function driverListName(driver: Driver): string {
+export function driverListName(driver: Driver): string {
   const first = namePart(driver.first_name);
   const lastInitial = namePart(driver.last_name).charAt(0).toUpperCase();
 
   if (!first) {
     return lastInitial ? `${lastInitial}.` : 'Driver';
-
   }
 
   return lastInitial ? `${first} ${lastInitial}.` : first;
-
 }
 
 function compareDrivers(a: Driver, b: Driver): number {
@@ -36,11 +34,9 @@ function compareDrivers(a: Driver, b: Driver): number {
 
   if (byFirst !== 0) {
     return byFirst;
-
   }
 
   return namePart(a.last_name).localeCompare(namePart(b.last_name));
-
 }
 
 function matchesQuery(driver: Driver, query: string): boolean {
@@ -48,7 +44,6 @@ function matchesQuery(driver: Driver, query: string): boolean {
 
   if (!needle) {
     return true;
-
   }
 
   return `${namePart(driver.first_name)} ${namePart(driver.last_name)}`.toLowerCase().includes(needle);
@@ -58,12 +53,11 @@ export default function DriversListScreen() {
   const insets = useSafeAreaInsets();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<DriverFilter>('all');
-  const { state, retry } = useDrivers(filter);
+  const { state, retry } = useDrivers();
 
   const numbered = useMemo<NumberedDriver[]>(() => {
     if (state.status !== 'success') {
       return [];
-
     }
     return [...state.drivers].sort(compareDrivers).map((driver, index) => ({ driver, number: index + 1 }));
   }, [state]);
@@ -75,11 +69,9 @@ export default function DriversListScreen() {
       numbered.filter((item) => {
         if (filter === 'active' && !isDriverActive(item.driver)) {
           return false;
-
         }
         if (filter === 'inactive' && isDriverActive(item.driver)) {
           return false;
-
         }
         return matchesQuery(item.driver, query);
       }),
@@ -147,11 +139,17 @@ export default function DriversListScreen() {
             </Text>
           }
           renderItem={({ item }) => (
-            <DriverListCard number={item.number} name={driverListName(item.driver)} phone={item.driver.phone_number} />
+            <DriverListCard
+              number={item.number}
+              name={driverListName(item.driver)}
+              phone={item.driver.phone_number}
+              onPress={() =>
+                router.push({ pathname: '/drivers-list/[driverId]', params: { driverId: item.driver.id } })
+              }
+            />
           )}
         />
       ) : null}
-
     </View>
   );
 }
