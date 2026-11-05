@@ -89,7 +89,7 @@ export default function DriverDetailScreen() {
           <Field label="First Name" value={driver.first_name ?? ''} />
           <Field label="Last Name" value={driver.last_name ?? ''} />
           <Field label="Phone" value={driver.phone_number} />
-          <Field label="Email Address" value="" />
+          <Field label="Email Address" value={driver.email ?? ''} />
           <Field label="Plow #" value={driver.truck_identifier} />
         </ScrollView>
       ) : null}

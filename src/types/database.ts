@@ -81,6 +81,7 @@ export type Driver = {
   id: string;
   first_name: string | null;
   last_name: string | null;
+  email: string | null;
   phone_number: string;
   truck_identifier: string;
   is_active: boolean;
