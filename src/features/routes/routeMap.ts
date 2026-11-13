@@ -130,6 +130,21 @@ export function getRouteLegs(
   return legs;
 }
 
+export function overviewRouteLegs(coordinates: Coordinate[]): RouteLeg[] {
+  if (coordinates.length < 2) {
+    return [];
+  }
+  return [
+    {
+      coordinates,
+      color: '#6246F5',
+      label: 'Assigned route',
+      selected: false,
+      opacity: 1,
+    },
+  ];
+}
+
 /** Paint the selected leg last so overlapping return legs cannot hide it. */
 export function getMapRouteLegs(
   coordinates: Coordinate[],

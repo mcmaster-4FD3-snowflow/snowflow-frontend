@@ -5,7 +5,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { colors, spacing } from '@/theme';
 
-import { getMapRouteLegs, type Coordinate } from '../routeMap';
+import { getMapRouteLegs, overviewRouteLegs, type Coordinate } from '../routeMap';
 import { mapMarkerAnchor, mapMarkerVectorImages, mapMarkerSize } from '../mapMarkers';
 import { getRouteWaypoints, getStopMarker } from '../types';
 import type { AssignedRouteMapProps } from './AssignedRouteMap.types';
@@ -78,16 +78,15 @@ export default function AssignedRouteMap({
           }
         });
         tiles.addTo(map);
-        for (const leg of getMapRouteLegs(
-          coordinates,
-          getRouteWaypoints(stops, currentStopId, selectedStopId),
-          undefined,
-          {
-            throughSequence: routeThroughSequence,
-            onlySequence: selectedStop?.sequence_order,
-            includeReturn: false,
-          }
-        )) {
+        const legs =
+          stops.length === 0
+            ? overviewRouteLegs(coordinates)
+            : getMapRouteLegs(coordinates, getRouteWaypoints(stops, currentStopId, selectedStopId), undefined, {
+                throughSequence: routeThroughSequence,
+                onlySequence: selectedStop?.sequence_order,
+                includeReturn: false,
+              });
+        for (const leg of legs) {
           const label = document.createElement('span');
           label.textContent = leg.label;
           L.polyline(leg.coordinates.map(latLng), {
@@ -158,9 +157,11 @@ export default function AssignedRouteMap({
         ref={container}
         role="region"
         aria-label={
-          selectedStop
-            ? `Assigned route map highlighting the leg to job ${selectedStop.sequence_order}`
-            : 'Assigned route map with depot and job locations'
+          stops.length === 0
+            ? 'Assigned route map'
+            : selectedStop
+              ? `Assigned route map highlighting the leg to job ${selectedStop.sequence_order}`
+              : 'Assigned route map with depot and job locations'
         }
         style={{ width: '100%', height: '100%', zIndex: 0 }}
       />
