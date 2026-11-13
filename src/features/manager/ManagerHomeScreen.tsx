@@ -98,7 +98,7 @@ export default function ManagerHomeScreen() {
     fetchDashboardData();
   }, []);
 
-  const handleAction = (type: 'driver' | 'job' | 'issue', payload?: any) => {
+  const handleAction = (type: 'driver' | 'job' | 'issue' | 'dispatch', payload?: any) => {
     console.log(`Action handled: ${type}`, payload);
 
   };
@@ -158,6 +158,7 @@ export default function ManagerHomeScreen() {
 
         <View style={styles.actionButtonsContainer}>
           <PrimaryButton label="Add new job" onPress={() => setIsAddJobOpen(true)} />
+          <PrimaryButton label="Dispatch" onPress={() => handleAction('dispatch')} />
         </View>
       </View>
 

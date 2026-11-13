@@ -3,7 +3,7 @@ import { Image, Platform, StyleSheet } from 'react-native';
 import MapView, { Marker, Polyline, type MapMarkerProps } from 'react-native-maps';
 
 import { mapMarkerAnchor, mapMarkerImages, mapMarkerSize } from '../mapMarkers';
-import { getMapRouteLegs } from '../routeMap';
+import { getMapRouteLegs, overviewRouteLegs } from '../routeMap';
 import { getRouteWaypoints, getStopMarker } from '../types';
 import type { AssignedRouteMapProps } from './AssignedRouteMap.types';
 
@@ -45,11 +45,25 @@ export default function AssignedRouteMap({
   const [ready, setReady] = useState(false);
   const selectedStop = stops.find((stop) => stop.stop_id === selectedStopId);
 
+  const legs =
+    stops.length === 0
+      ? overviewRouteLegs(coordinates)
+      : getMapRouteLegs(coordinates, getRouteWaypoints(stops, currentStopId, selectedStopId), undefined, {
+          throughSequence: routeThroughSequence,
+          onlySequence: selectedStop?.sequence_order,
+          includeReturn: false,
+        });
+
   const fitRoute = useCallback(() => {
     if (!ready) {
       return;
     }
-    map.current?.fitToCoordinates([depot, ...stops, ...coordinates], {
+    const points = [depot, ...stops, ...coordinates];
+    if (points.length < 2) {
+      map.current?.animateToRegion({ ...depot, latitudeDelta: 0.05, longitudeDelta: 0.05 }, 0);
+      return;
+    }
+    map.current?.fitToCoordinates(points, {
       edgePadding: { top: 56, right: 40, bottom: 56, left: 40 },
       animated: false,
     });
@@ -71,21 +85,14 @@ export default function AssignedRouteMap({
       showsUserLocation={false}
       showsCompass
       accessibilityLabel={
-        selectedStop
-          ? `Assigned route map highlighting the leg to job ${selectedStop.sequence_order}`
-          : 'Assigned route map with depot and job locations'
+        stops.length === 0
+          ? 'Assigned route map'
+          : selectedStop
+            ? `Assigned route map highlighting the leg to job ${selectedStop.sequence_order}`
+            : 'Assigned route map with depot and job locations'
       }
     >
-      {getMapRouteLegs(
-        coordinates,
-        getRouteWaypoints(stops, currentStopId, selectedStopId),
-        undefined,
-        {
-          throughSequence: routeThroughSequence,
-          onlySequence: selectedStop?.sequence_order,
-          includeReturn: false,
-        }
-      ).map(
+      {legs.map(
         (leg, index) => (
           <Polyline
             key={index}
