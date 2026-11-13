@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PrimaryButton } from '@/components/ui/PrimaryButton';
 import { AddJobModal } from '@/features/manager/components/AddJobModal';
+import { DispatchModal } from '@/features/manager/components/DispatchModal';
 import { IssueCard } from '@/features/manager/components/IssueCard';
 import { StatCard } from '@/features/manager/components/StatCard';
 import { driverCounts, useDrivers, type DriversState } from '@/features/manager/useDrivers';
@@ -57,6 +58,7 @@ export default function ManagerHomeScreen() {
   const [issues, setIssues] = useState<LiveIssue[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isAddJobOpen, setIsAddJobOpen] = useState(false);
+  const [isDispatchOpen, setIsDispatchOpen] = useState(false);
 
   useEffect(() => {
     async function fetchDashboardData() {
@@ -98,7 +100,7 @@ export default function ManagerHomeScreen() {
     fetchDashboardData();
   }, []);
 
-  const handleAction = (type: 'driver' | 'job' | 'issue' | 'dispatch', payload?: any) => {
+  const handleAction = (type: 'driver' | 'job' | 'issue', payload?: any) => {
     console.log(`Action handled: ${type}`, payload);
 
   };
@@ -158,11 +160,16 @@ export default function ManagerHomeScreen() {
 
         <View style={styles.actionButtonsContainer}>
           <PrimaryButton label="Add new job" onPress={() => setIsAddJobOpen(true)} />
-          <PrimaryButton label="Dispatch" onPress={() => handleAction('dispatch')} />
+          <PrimaryButton label="Dispatch" onPress={() => setIsDispatchOpen(true)} />
         </View>
       </View>
 
       <AddJobModal visible={isAddJobOpen} onClose={() => setIsAddJobOpen(false)} onCreated={() => void refreshJobs()} />
+      <DispatchModal
+        visible={isDispatchOpen}
+        onClose={() => setIsDispatchOpen(false)}
+        onDispatched={() => void refreshJobs()}
+      />
     </View>
   );
 }
