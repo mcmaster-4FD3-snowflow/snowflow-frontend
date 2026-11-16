@@ -7,6 +7,13 @@ module.exports = defineConfig([
   eslintPluginPrettierRecommended,
   {
     // node_modules and .git are ignored by ESLint's defaults.
-    ignores: ['dist/*', '.expo/**'],
+    ignores: ['dist/*', '.expo/**', 'coverage/**'],
+  },
+  {
+    files: ['__tests__/**', 'test-utils/**'],
+    rules: {
+      // `jest.mock` factories must load shared mocks lazily with `require()`.
+      '@typescript-eslint/no-require-imports': 'off',
+    },
   },
 ]);

@@ -110,8 +110,23 @@ To regenerate the original artwork on Windows, run
   signing certificate. The dynamic Expo config applies it through the maps plugin;
   rebuild the Android binary after changing it.
 
-Run `pnpm lint`, `pnpm type-check`, and `node --test tests/*.test.mjs`
-to validate the frontend and the job-selection/polyline helpers.
+Run `pnpm lint`, `pnpm type-check`, and `pnpm test:ci` to validate the frontend.
+
+## Testing
+
+Tests use [Jest with `jest-expo`](https://docs.expo.dev/develop/unit-testing/),
+[React Native Testing Library](https://callstack.github.io/react-native-testing-library/), and
+[`expo-router/testing-library`](https://docs.expo.dev/router/reference/testing/).
+
+- `pnpm test` runs Jest in watch mode; `pnpm test:ci` runs once with coverage and enforces the
+  coverage thresholds in `package.json`.
+- Tests live in `__tests__/`, mirroring `src/` and named `*-test.ts(x)`. Never put tests in
+  `src/app/`; every file there is a route.
+- Shared helpers live in `test-utils/` (outside `__tests__/` so Jest does not run them as suites):
+  `factories.ts` (test data), `apiMock.ts`, `supabaseMock.ts`, `expoRouterMock.ts`, and `setup-env.ts`
+  (test-only `EXPO_PUBLIC_*` values, because Jest does not load `.env.local`).
+- Route guard and deep-link tests in `__tests__/app/` render the real `src/app` tree with
+  `renderRouter`, mocking only Supabase, the API client, and native map components.
 
 ## Get a fresh project
 
@@ -126,7 +141,7 @@ This command will move the starter code to the **app-example** directory and cre
 ### Other setup steps
 
 - To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
+- Unit testing is already set up; see [Testing](#testing)
 - Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
 
 ## Learn more
