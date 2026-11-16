@@ -1,17 +1,21 @@
 import { colors, radii, shadows, spacing } from '@/theme';
 import { Feather } from '@expo/vector-icons';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 type DriverListCardProps = {
   number: number;
   name: string;
   phone: string;
-
+  onPress: () => void;
 };
 
-export function DriverListCard({ number, name, phone }: DriverListCardProps) {
+export function DriverListCard({ number, name, phone, onPress }: DriverListCardProps) {
   return (
-    <View style={styles.card}>
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [styles.card, pressed && styles.pressed]}
+    >
       <View style={styles.badge}>
         <Text style={styles.badgeText}>#{number}</Text>
       </View>
@@ -24,7 +28,7 @@ export function DriverListCard({ number, name, phone }: DriverListCardProps) {
         </Text>
       </View>
       <Feather name="chevron-right" size={20} color={colors.icon} />
-    </View>
+    </Pressable>
   );
 }
 
@@ -40,6 +44,9 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.md,
     paddingHorizontal: spacing.lg,
     ...shadows.card,
+  },
+  pressed: {
+    opacity: 0.7,
   },
   badge: {
     width: 44,

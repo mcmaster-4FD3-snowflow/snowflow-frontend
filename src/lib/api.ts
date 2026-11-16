@@ -24,14 +24,12 @@ const pendingGets = new Map<string, Promise<unknown>>();
 export async function apiGet<T>(path: string, signal?: AbortSignal): Promise<T> {
   if (signal) {
     return authenticatedRequest<T>(path, { method: 'GET', signal });
-
   }
 
   const pending = pendingGets.get(path);
 
   if (pending) {
     return pending as Promise<T>;
-
   }
 
   const request = authenticatedRequest<T>(path, { method: 'GET' });
@@ -39,11 +37,9 @@ export async function apiGet<T>(path: string, signal?: AbortSignal): Promise<T> 
 
   try {
     return await request;
-
   } finally {
     if (pendingGets.get(path) === request) {
       pendingGets.delete(path);
-
     }
   }
 }
@@ -59,14 +55,16 @@ export function apiPost<T>(path: string, body: unknown): Promise<T> {
 export function apiPatch<T>(path: string, body?: unknown): Promise<T> {
   return authenticatedRequest<T>(path, {
     method: 'PATCH',
-    ...(body === undefined
-      ? {}
-      : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+    ...(body === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
   });
 }
 
 export function apiPatchFormData<T>(path: string, body: FormData): Promise<T> {
   return authenticatedRequest<T>(path, { method: 'PATCH', body });
+}
+
+export function apiDelete<T>(path: string): Promise<T> {
+  return authenticatedRequest<T>(path, { method: 'DELETE' });
 }
 
 async function authenticatedRequest<T>(path: string, init: RequestInit): Promise<T> {
