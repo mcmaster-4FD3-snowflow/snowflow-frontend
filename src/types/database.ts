@@ -73,6 +73,16 @@ export type JobWithLocation = Job & { location: Location };
 
 export type AssignedJob = JobWithLocation & { route_id: string | null; driver_id: string | null };
 
+export type Issue = {
+  id: string;
+  creator_id: string;
+  job_id: string;
+  created_at: string;
+  status: string;
+  reason: string;
+  additional_details: string | null;
+};
+
 export function isJobCompleted(status: JobStatus): boolean {
   return status === 'COMPLETED';
 }

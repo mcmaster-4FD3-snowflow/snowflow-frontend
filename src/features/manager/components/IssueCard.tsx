@@ -1,53 +1,46 @@
 import { colors, radii, spacing, typography } from '@/theme';
 import { Feather } from '@expo/vector-icons';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 type IssueCardProps = {
-  driverId: string;
   driverName: string;
-  timestamp: string;
-  issueTag: string;
-  location: string;
-  onPress?: () => void;
+  locationName: string;
+  createdAt: string;
+  status: string;
+  reason: string;
+  additionalDetails: string | null;
 };
 
-export function IssueCard({ 
-  driverId, 
-  driverName, 
-  timestamp, 
-  issueTag, 
-  location, 
-  onPress 
-}: IssueCardProps) {
+export function IssueCard({ driverName, locationName, createdAt, status, reason, additionalDetails }: IssueCardProps) {
   return (
-    <Pressable 
-      style={({ pressed }) => [styles.card, pressed && styles.pressed]} 
-      onPress={onPress}
-    >
+    <View style={styles.card}>
       <View style={styles.header}>
-        <View style={styles.driverRow}>
-          <View style={styles.badge}>
-            <Text style={styles.badgeText}>{driverId}</Text>
-          </View>
-          <Text style={styles.name}>{driverName}</Text>
-        </View>
-        <Text style={styles.time}>{timestamp}</Text>
+        <Text style={styles.name} numberOfLines={1}>
+          {driverName}
+        </Text>
+        <Text style={styles.time}>{createdAt}</Text>
       </View>
 
       <View style={styles.tagRow}>
-        <View style={styles.tag}>
-          <Text style={styles.tagText}>{issueTag}</Text>
-        </View>
+        {reason ? (
+          <View style={styles.tag}>
+            <Text style={styles.tagText}>{reason}</Text>
+          </View>
+        ) : null}
+        {status ? (
+          <View style={styles.statusTag}>
+            <Text style={styles.statusText}>{status}</Text>
+          </View>
+        ) : null}
       </View>
 
       <View style={styles.footer}>
-        <View style={styles.locationContainer}>
-          <Feather name="map-pin" size={14} color={colors.textMuted} style={styles.pinIcon} />
-          <Text style={styles.locationText}>{location}</Text>
-        </View>
-        <Feather name="chevron-right" size={18} color={colors.icon} />
+        <Feather name="map-pin" size={14} color={colors.textMuted} style={styles.pinIcon} />
+        <Text style={styles.locationText}>{locationName}</Text>
       </View>
-    </Pressable>
+
+      {additionalDetails ? <Text style={styles.details}>{additionalDetails}</Text> : null}
+    </View>
   );
 }
 
@@ -59,32 +52,15 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
-  pressed: {
-    backgroundColor: colors.surfaceMuted,
-  },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-  },
-  driverRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
     gap: spacing.sm,
-  },
-  badge: {
-    backgroundColor: colors.brandNavy,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-    borderRadius: radii.sm,
-  },
-  badgeText: {
-    color: colors.onPrimary,
-    fontSize: 12,
-    fontWeight: '700',
   },
   name: {
     ...typography.body,
+    flex: 1,
     fontWeight: '700',
     color: colors.text,
   },
@@ -93,8 +69,9 @@ const styles = StyleSheet.create({
   },
   tagRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
     marginTop: spacing.sm,
-    marginBottom: spacing.sm,
   },
   tag: {
     backgroundColor: colors.surfaceMuted,
@@ -109,24 +86,38 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: colors.textSecondary,
   },
+  statusTag: {
+    backgroundColor: colors.dangerSurface,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 6,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.dangerBorder,
+  },
+  statusText: {
+    ...typography.caption,
+    fontWeight: '700',
+    color: colors.danger,
+  },
   footer: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
     borderTopWidth: 1,
     borderColor: colors.border,
     paddingTop: spacing.md,
-    marginTop: spacing.xs,
-  },
-  locationContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    marginTop: spacing.sm,
   },
   pinIcon: {
     marginRight: spacing.xs,
   },
   locationText: {
     ...typography.caption,
+    flex: 1,
     color: colors.textSecondary,
+  },
+  details: {
+    ...typography.caption,
+    color: colors.textSecondary,
+    marginTop: spacing.sm,
   },
 });
