@@ -97,5 +97,18 @@ async function authenticatedRequest<T>(path: string, init: RequestInit): Promise
     throw new ApiError(response.status, detail);
   }
 
-  return (await response.json()) as T;
+  return (await parseSuccessBody<T>(response)) as T;
+}
+
+async function parseSuccessBody<T>(response: Response): Promise<T> {
+  if (response.status === 204 || response.headers.get('Content-Length') === '0') {
+    return undefined as T;
+  }
+
+  const text = await response.text();
+  if (text === '') {
+    return undefined as T;
+  }
+
+  return JSON.parse(text) as T;
 }

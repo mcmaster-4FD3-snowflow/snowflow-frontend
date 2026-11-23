@@ -5,6 +5,7 @@ import { Platform } from 'react-native';
 
 import { SplashScreenController } from '@/components/SplashScreenController';
 import { AuthProvider, useAuth } from '@/features/auth/AuthProvider';
+import { useManagerWebPush } from '@/features/push/useManagerWebPush';
 import { useAuthDeepLinks } from '@/lib/authLinking';
 import { DisplayModeProvider } from '@/theme/DisplayModeProvider';
 import { colors } from '@/theme';
@@ -21,12 +22,18 @@ export default function RootLayout() {
         <DisplayModeProvider>
           <AuthProvider>
             <SplashScreenController />
+            <ManagerWebPushController />
             <RootNavigator />
           </AuthProvider>
         </DisplayModeProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );
+}
+
+function ManagerWebPushController() {
+  useManagerWebPush();
+  return null;
 }
 
 function RootNavigator() {

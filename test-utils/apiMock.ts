@@ -20,5 +20,6 @@ export function createApiMock() {
     apiPost: jest.fn(),
     apiPatch: jest.fn(),
     apiPatchFormData: jest.fn(),
+    apiDelete: jest.fn(),
   };
 }

@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useDrivers } from '@/features/manager/useDrivers';
 import { activeDriverRoutes, useManagerRoutes, type ManagerRoute } from '@/features/manager/useManagerRoutes';
+import { NotificationBell } from '@/features/push/NotificationBell';
 import AssignedRouteMap from '@/features/routes/components/AssignedRouteMap';
 import { decodeRoutePolyline, isValidCoordinate } from '@/features/routes/routeMap';
 import type { ActiveRouteStop } from '@/features/routes/types';
@@ -91,14 +92,7 @@ export default function ManagerLiveMapScreen() {
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <View style={styles.headerRow}>
         <Text style={styles.headerTitle}>Map</Text>
-        <Pressable
-          style={styles.notificationButton}
-          hitSlop={8}
-          onPress={() => console.log('Action handled: issue', 'notification_center')}
-        >
-          <Feather name="bell" size={22} color={colors.text} />
-          <View style={styles.notificationDot} />
-        </Pressable>
+        <NotificationBell />
       </View>
 
       <View style={styles.headerDivider} />
@@ -187,25 +181,6 @@ const styles = StyleSheet.create({
     height: 1,
     backgroundColor: colors.border,
     width: '100%',
-  },
-  notificationButton: {
-    width: 44,
-    height: 44,
-    borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: colors.border,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: colors.surface,
-  },
-  notificationDot: {
-    position: 'absolute',
-    top: 11,
-    right: 13,
-    width: 8,
-    height: 8,
-    borderRadius: radii.pill,
-    backgroundColor: colors.danger,
   },
   mapViewport: {
     flex: 1,
