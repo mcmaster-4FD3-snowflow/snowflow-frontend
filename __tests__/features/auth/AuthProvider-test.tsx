@@ -2,6 +2,7 @@ import { AuthError, type Session } from '@supabase/supabase-js';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 
 import { AuthProvider, useAuth } from '@/features/auth/AuthProvider';
+import { unregisterManagerWebPush } from '@/features/push/managerWebPush';
 import { supabase } from '@/lib/supabase';
 import type { Profile } from '@/types/database';
 import { makeProfile, makeSession } from '@test-utils/factories';
@@ -9,6 +10,9 @@ import type { SupabaseMock } from '@test-utils/supabaseMock';
 
 jest.mock('@/lib/supabase', () => ({ supabase: require('@test-utils/supabaseMock').createSupabaseMock() }));
 jest.mock('@/lib/authLinking', () => ({ passwordResetRedirectUrl: jest.fn(() => 'snowflow://reset-password') }));
+jest.mock('@/features/push/managerWebPush', () => ({
+  unregisterManagerWebPush: jest.fn(),
+}));
 
 const mockSupabase = supabase as unknown as SupabaseMock;
 const { auth, mock } = mockSupabase;
@@ -35,6 +39,7 @@ beforeEach(() => {
   mock.query.maybeSingle.mockResolvedValue({ data: null, error: null });
   auth.signInWithPassword.mockResolvedValue({ data: {}, error: null });
   auth.signOut.mockResolvedValue({ error: null });
+  jest.mocked(unregisterManagerWebPush).mockResolvedValue(undefined);
   auth.resetPasswordForEmail.mockResolvedValue({ data: {}, error: null });
   auth.updateUser.mockResolvedValue({ data: {}, error: null });
 });
@@ -223,6 +228,46 @@ test('signIn reports a failure when the request throws', async () => {
   expect(outcome).toEqual({ ok: false, message: "Can't reach SnowFlow. Check your connection and try again." });
 });
 
+test('signOut unregisters web push before signing out of Supabase', async () => {
+  const profile = makeProfile();
+  mock.signIn(makeSession('user-1'), profile);
+  const order: string[] = [];
+  jest.mocked(unregisterManagerWebPush).mockImplementation(async () => {
+    order.push('unregister');
+  });
+  auth.signOut.mockImplementation(async () => {
+    order.push('signOut');
+    return { error: null };
+  });
+  const { result } = await renderAuth();
+  await waitFor(() => expect(result.current.profile).toEqual(profile));
+
+  await act(async () => {
+    await result.current.signOut();
+  });
+
+  expect(order).toEqual(['unregister', 'signOut']);
+  expect(result.current.session).toBeNull();
+  expect(result.current.profile).toBeNull();
+});
+
+test('signOut still completes when unregister throws', async () => {
+  const profile = makeProfile();
+  mock.signIn(makeSession('user-1'), profile);
+  jest.mocked(unregisterManagerWebPush).mockRejectedValue(new Error('hub down'));
+  const { result } = await renderAuth();
+  await waitFor(() => expect(result.current.profile).toEqual(profile));
+
+  await act(async () => {
+    await result.current.signOut();
+  });
+
+  expect(auth.signOut).toHaveBeenCalledTimes(1);
+  expect(result.current.session).toBeNull();
+  expect(result.current.profile).toBeNull();
+  expect(warnSpy).toHaveBeenCalledWith('Manager web push unregister failed:', expect.any(Error));
+});
+
 test('signOut clears the session and profile even when Supabase rejects', async () => {
   const profile = makeProfile();
   mock.signIn(makeSession('user-1'), profile);
@@ -234,6 +279,7 @@ test('signOut clears the session and profile even when Supabase rejects', async 
     await result.current.signOut();
   });
 
+  expect(unregisterManagerWebPush).toHaveBeenCalled();
   expect(auth.signOut).toHaveBeenCalledTimes(1);
   expect(result.current.session).toBeNull();
   expect(result.current.profile).toBeNull();

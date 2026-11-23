@@ -1,4 +1,4 @@
-import { ApiError, apiGet, apiPatch, apiPatchFormData, apiPost } from '@/lib/api';
+import { ApiError, apiDelete, apiGet, apiPatch, apiPatchFormData, apiPost } from '@/lib/api';
 import { supabase } from '@/lib/supabase';
 import { makeSession } from '@test-utils/factories';
 import type { SupabaseMock } from '@test-utils/supabaseMock';
@@ -9,10 +9,42 @@ const mockSupabase = supabase as unknown as SupabaseMock;
 const originalFetch = globalThis.fetch;
 const fetchMock = jest.fn();
 
-type FakeResponse = { ok: boolean; status: number; statusText: string; json: () => Promise<unknown> };
+type FakeResponse = {
+  ok: boolean;
+  status: number;
+  statusText: string;
+  headers: { get: (name: string) => string | null };
+  json: () => Promise<unknown>;
+  text: () => Promise<string>;
+};
 
 function jsonResponse(body: unknown, status = 200, statusText = 'OK'): FakeResponse {
-  return { ok: status >= 200 && status < 300, status, statusText, json: async () => body };
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    statusText,
+    headers: { get: () => null },
+    json: async () => body,
+    text: async () => JSON.stringify(body),
+  };
+}
+
+function emptyResponse(
+  status: number,
+  options: { contentLength?: string; json?: () => Promise<unknown>; text?: () => Promise<string> } = {}
+): FakeResponse {
+  return {
+    ok: true,
+    status,
+    statusText: status === 204 ? 'No Content' : 'OK',
+    headers: { get: (name) => (name === 'Content-Length' ? (options.contentLength ?? null) : null) },
+    json:
+      options.json ??
+      (async () => {
+        throw new SyntaxError('Unexpected end of JSON input');
+      }),
+    text: options.text ?? (async () => ''),
+  };
 }
 
 function deferred<T>() {
@@ -108,7 +140,14 @@ describe('error responses', () => {
     ['a body without detail', { json: async () => ({ error: 'boom' }) }],
     ['a null body', { json: async () => null }],
   ])('falls back to the status text for %s', async (_label, body) => {
-    fetchMock.mockResolvedValueOnce({ ok: false, status: 502, statusText: 'Bad Gateway', ...body });
+    fetchMock.mockResolvedValueOnce({
+      ok: false,
+      status: 502,
+      statusText: 'Bad Gateway',
+      headers: { get: () => null },
+      text: async () => '',
+      ...body,
+    });
 
     const error = await captureError(apiPost('/manager/jobs', {}));
 
@@ -251,6 +290,23 @@ describe('request bodies', () => {
     expect(init.method).toBe('PATCH');
     expect(init.body).toBe(form);
     expect(init.headers).toEqual(authHeaders);
+  });
+});
+
+describe('empty success bodies', () => {
+  test.each([
+    ['a 204 POST', () => apiPost('/manager/devices', {}), 204, {}],
+    ['a 204 DELETE', () => apiDelete('/manager/devices/id-1'), 204, {}],
+    ['Content-Length 0', () => apiPost('/manager/devices', {}), 200, { contentLength: '0' }],
+    ['an empty text body', () => apiDelete('/manager/devices/id-1'), 200, { text: async () => '' }],
+  ])('returns undefined for %s without calling json()', async (_label, request, status, options) => {
+    const json = jest.fn(async () => {
+      throw new SyntaxError('Unexpected end of JSON input');
+    });
+    fetchMock.mockResolvedValueOnce(emptyResponse(status, { json, ...options }));
+
+    await expect(request()).resolves.toBeUndefined();
+    expect(json).not.toHaveBeenCalled();
   });
 });
 

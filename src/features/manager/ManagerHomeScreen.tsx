@@ -12,6 +12,7 @@ import { StatCard } from '@/features/manager/components/StatCard';
 import { presentIssues, useIssues } from '@/features/manager/useIssues';
 import { driverCounts, useDrivers, type DriversState } from '@/features/manager/useDrivers';
 import { jobCounts, useJobs, type JobsState } from '@/features/manager/useJobs';
+import { NotificationBell } from '@/features/push/NotificationBell';
 
 function ActiveDriversDisplay(state: DriversState): { value: string; progress: number } {
   if (state.status !== 'success') {
@@ -49,10 +50,6 @@ export default function ManagerHomeScreen() {
   const [isAddJobOpen, setIsAddJobOpen] = useState(false);
   const [isDispatchOpen, setIsDispatchOpen] = useState(false);
 
-  const handleAction = (type: 'driver' | 'job' | 'issue', payload?: unknown) => {
-    console.log(`Action handled: ${type}`, payload);
-  };
-
   const cards = useMemo(() => {
     const drivers = activeDriversState.status === 'success' ? activeDriversState.drivers : [];
     const jobs = jobsDoneState.status === 'success' ? jobsDoneState.jobs : [];
@@ -69,14 +66,7 @@ export default function ManagerHomeScreen() {
     <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom || spacing.xl }]}>
       <View style={styles.headerRow}>
         <Text style={styles.headerTitle}>SnowFlow Manager</Text>
-        <Pressable
-          style={styles.notificationButton}
-          hitSlop={8}
-          onPress={() => handleAction('issue', 'notification_center')}
-        >
-          <Feather name="bell" size={22} color={colors.text} />
-          <View style={styles.notificationDot} />
-        </Pressable>
+        <NotificationBell />
       </View>
 
       <View style={styles.headerDivider} />
@@ -170,25 +160,6 @@ const styles = StyleSheet.create({
   headerTitle: {
     ...typography.title,
     fontSize: 24,
-  },
-  notificationButton: {
-    width: 44,
-    height: 44,
-    borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: colors.border,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: colors.surface,
-  },
-  notificationDot: {
-    position: 'absolute',
-    top: 11,
-    right: 13,
-    width: 8,
-    height: 8,
-    borderRadius: radii.pill,
-    backgroundColor: colors.danger,
   },
   headerDivider: {
     height: 1,

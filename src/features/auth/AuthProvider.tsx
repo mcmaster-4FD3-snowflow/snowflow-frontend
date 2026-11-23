@@ -1,6 +1,7 @@
 import type { Session } from '@supabase/supabase-js';
 import { createContext, use, useCallback, useEffect, useMemo, useState, type PropsWithChildren } from 'react';
 
+import { unregisterManagerWebPush } from '@/features/push/managerWebPush';
 import { passwordResetRedirectUrl } from '@/lib/authLinking';
 import { supabase } from '@/lib/supabase';
 import type { Profile } from '@/types/database';
@@ -106,6 +107,11 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }, []);
 
   const signOut = useCallback(async () => {
+    try {
+      await unregisterManagerWebPush();
+    } catch (error) {
+      console.warn('Manager web push unregister failed:', error);
+    }
     try {
       await supabase.auth.signOut();
     } catch (error) {
