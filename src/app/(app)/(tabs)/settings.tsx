@@ -1,22 +1,17 @@
 import { colors, radii, shadows, spacing, typography } from '@/theme';
 import { Feather } from '@expo/vector-icons';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LogoutModal } from '@/features/manager/components/LogoutModal';
+import { SupportModal } from '@/features/manager/components/SupportModal';
 
 export default function ManagerSettingsScreen() {
   const insets = useSafeAreaInsets();
   const [logoutModalVisible, setLogoutModalVisible] = useState(false);
-
-  const handleAction = (type: 'reset_password' | 'support' | 'logout') => {
-    if (type === 'logout') {
-      setLogoutModalVisible(true);
-    } else {
-      console.log(`Settings interactive click registered for action type: ${type}`);
-    }
-  };
+  const [supportModalVisible, setSupportModalVisible] = useState(false);
 
   return (
     <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom || spacing.xl }]}>
@@ -29,7 +24,7 @@ export default function ManagerSettingsScreen() {
       <View style={styles.contentBody}>
         <Pressable
           style={({ pressed }) => [styles.settingCard, pressed && styles.settingCardPressed]}
-          onPress={() => handleAction('reset_password')}
+          onPress={() => router.push('/reset-password?from=settings')}
         >
           <View style={styles.cardContentRow}>
             <Feather name="lock" size={20} color={colors.primary} style={styles.cardIcon} />
@@ -39,7 +34,7 @@ export default function ManagerSettingsScreen() {
 
         <Pressable
           style={({ pressed }) => [styles.settingCard, pressed && styles.settingCardPressed]}
-          onPress={() => handleAction('support')}
+          onPress={() => setSupportModalVisible(true)}
         >
           <View style={styles.cardContentRow}>
             <Feather name="user" size={20} color={colors.primary} style={styles.cardIcon} />
@@ -49,7 +44,7 @@ export default function ManagerSettingsScreen() {
 
         <Pressable
           style={({ pressed }) => [styles.settingCard, pressed && styles.settingCardPressed]}
-          onPress={() => handleAction('logout')}
+          onPress={() => setLogoutModalVisible(true)}
         >
           <View style={styles.cardContentRow}>
             <Feather name="log-out" size={20} color={colors.primary} style={styles.cardIcon} />
@@ -59,6 +54,10 @@ export default function ManagerSettingsScreen() {
 
       </View>
 
+      <SupportModal
+        visible={supportModalVisible}
+        onClose={() => setSupportModalVisible(false)}
+      />
       <LogoutModal
         visible={logoutModalVisible}
         onClose={() => setLogoutModalVisible(false)}
