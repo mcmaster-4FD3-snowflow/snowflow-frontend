@@ -3,21 +3,20 @@ import { Feather } from '@expo/vector-icons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 type DriverListCardProps = {
-  number: number;
   name: string;
   phone: string;
   onPress: () => void;
 };
 
-export function DriverListCard({ number, name, phone, onPress }: DriverListCardProps) {
+export function DriverListCard({ name, phone, onPress }: DriverListCardProps) {
   return (
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
     >
-      <View style={styles.badge}>
-        <Text style={styles.badgeText}>#{number}</Text>
+      <View style={styles.avatar} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <Feather name="user" size={22} color={colors.icon} />
       </View>
       <View style={styles.details}>
         <Text style={styles.name} numberOfLines={1}>
@@ -48,18 +47,13 @@ const styles = StyleSheet.create({
   pressed: {
     opacity: 0.7,
   },
-  badge: {
+  avatar: {
     width: 44,
     height: 44,
     borderRadius: radii.pill,
-    backgroundColor: colors.text,
+    backgroundColor: colors.surfaceSubtle,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  badgeText: {
-    color: colors.onPrimary,
-    fontSize: 14,
-    fontWeight: '700',
   },
   details: {
     flex: 1,

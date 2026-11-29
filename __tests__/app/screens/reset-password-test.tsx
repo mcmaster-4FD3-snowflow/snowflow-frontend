@@ -149,3 +149,36 @@ describe('demo mode', () => {
     expect(updatePassword).not.toHaveBeenCalled();
   });
 });
+
+describe('from settings', () => {
+  beforeEach(() => {
+    jest.mocked(useLocalSearchParams).mockReturnValue({ from: 'settings' });
+  });
+
+  test('shows the password form without a verification code', async () => {
+    await render(<ResetPasswordScreen />);
+
+    expect(screen.getByText('Choose a new password')).toBeOnTheScreen();
+    expect(screen.queryByPlaceholderText('6-digit code')).not.toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeOnTheScreen();
+  });
+
+  test('updates the password and returns to Settings', async () => {
+    await render(<ResetPasswordScreen />);
+
+    await fillAndSubmit(validPassword, validPassword);
+
+    expect(updatePassword).toHaveBeenCalledWith(validPassword);
+    expect(router.replace).toHaveBeenCalledWith('/settings');
+  });
+
+  test('cancel returns to Settings', async () => {
+    const user = userEvent.setup();
+    await render(<ResetPasswordScreen />);
+
+    await user.press(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect(router.replace).toHaveBeenCalledWith('/settings');
+    expect(updatePassword).not.toHaveBeenCalled();
+  });
+});

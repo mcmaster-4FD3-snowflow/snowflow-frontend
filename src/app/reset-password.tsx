@@ -16,8 +16,9 @@ import { spacing, typography } from '@/theme';
 const DEMO_VERIFICATION_CODE = '111111';
 
 export default function ResetPasswordScreen() {
-  const { demo } = useLocalSearchParams<{ demo?: string }>();
+  const { demo, from } = useLocalSearchParams<{ demo?: string; from?: string }>();
   const demoMode = demo === 'true';
+  const returnTo = demoMode ? '/more' : from === 'settings' ? '/settings' : null;
   const { session, updatePassword } = useAuth();
 
   const [verificationCode, setVerificationCode] = useState('');
@@ -63,7 +64,7 @@ export default function ResetPasswordScreen() {
       return;
     }
 
-    router.replace(demoMode ? '/more' : '/');
+    router.replace(returnTo ?? '/');
   };
 
   if (!session) {
@@ -146,9 +147,9 @@ export default function ResetPasswordScreen() {
           </>
         )}
 
-        {demoMode ? (
+        {returnTo ? (
           <Pressable
-            onPress={() => router.replace('/more')}
+            onPress={() => router.replace(returnTo)}
             disabled={isSubmitting}
             accessibilityRole="button"
             accessibilityState={{ disabled: isSubmitting }}

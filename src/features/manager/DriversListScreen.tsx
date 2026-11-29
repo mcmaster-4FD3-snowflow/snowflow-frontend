@@ -9,11 +9,6 @@ import { DriverListCard } from '@/features/manager/components/DriverListCard';
 import { driverCounts, useDrivers, type DriverFilter } from '@/features/manager/useDrivers';
 import { isDriverActive, type Driver } from '@/types/database';
 
-type NumberedDriver = {
-  driver: Driver;
-  number: number;
-};
-
 function namePart(value: string | null): string {
   return value?.trim() ?? '';
 }
@@ -55,27 +50,27 @@ export default function DriversListScreen() {
   const [filter, setFilter] = useState<DriverFilter>('all');
   const { state, retry } = useDrivers();
 
-  const numbered = useMemo<NumberedDriver[]>(() => {
+  const sorted = useMemo<Driver[]>(() => {
     if (state.status !== 'success') {
       return [];
     }
-    return [...state.drivers].sort(compareDrivers).map((driver, index) => ({ driver, number: index + 1 }));
+    return [...state.drivers].sort(compareDrivers);
   }, [state]);
 
-  const counts = useMemo(() => driverCounts(numbered.map((item) => item.driver)), [numbered]);
+  const counts = useMemo(() => driverCounts(sorted), [sorted]);
 
   const visible = useMemo(
     () =>
-      numbered.filter((item) => {
-        if (filter === 'active' && !isDriverActive(item.driver)) {
+      sorted.filter((driver) => {
+        if (filter === 'active' && !isDriverActive(driver)) {
           return false;
         }
-        if (filter === 'inactive' && isDriverActive(item.driver)) {
+        if (filter === 'inactive' && isDriverActive(driver)) {
           return false;
         }
-        return matchesQuery(item.driver, query);
+        return matchesQuery(driver, query);
       }),
-    [numbered, filter, query]
+    [sorted, filter, query]
   );
 
   return (
@@ -129,22 +124,21 @@ export default function DriversListScreen() {
       {state.status === 'success' ? (
         <FlatList
           data={visible}
-          keyExtractor={(item) => item.driver.id}
+          keyExtractor={(item) => item.id}
           contentContainerStyle={styles.list}
           ItemSeparatorComponent={ListSeparator}
           keyboardShouldPersistTaps="handled"
           ListEmptyComponent={
             <Text style={styles.statusText}>
-              {numbered.length === 0 ? 'No drivers yet.' : 'No drivers match that search.'}
+              {sorted.length === 0 ? 'No drivers yet.' : 'No drivers match that search.'}
             </Text>
           }
           renderItem={({ item }) => (
             <DriverListCard
-              number={item.number}
-              name={driverListName(item.driver)}
-              phone={item.driver.phone_number}
+              name={driverListName(item)}
+              phone={item.phone_number}
               onPress={() =>
-                router.push({ pathname: '/drivers-list/[driverId]', params: { driverId: item.driver.id } })
+                router.push({ pathname: '/drivers-list/[driverId]', params: { driverId: item.id } })
               }
             />
           )}
